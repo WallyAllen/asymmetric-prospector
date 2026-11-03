@@ -22,15 +22,30 @@ py -m prospector audit --nicho "desarrolladora" --umbral 0 --sin-ia
 1. Nuevo `prospector/audit/vidriera.py`, sin dependencias, con
    `clasificar_vidriera(texto: str, recursos) -> str`. Compara sin tildes ni
    mayúsculas. En este orden:
-   - **`con_selector`** si en `texto` aparecen **al menos dos** de los tres
-     estados: `disponible`, `reservad`, `vendid`. Uno solo no alcanza:
-     «unidades disponibles» sale en cualquier portada.
-   - **`vidriera`** si hay material descargable (algún recurso cuya ruta
-     termina en `.pdf`, o `brochure` en el texto) **y** una vía de consulta
-     (`consult`, `mas info` o `más info` en el texto, o un recurso a `wa.me` /
-     `whatsapp.com`).
+   - **`con_selector`** si los estados (`disponib`, `reservad`, `vendid`)
+     aparecen **5 veces o más** en total, después de sacar «derechos
+     reservados». Una tabla de unidades los repite; el marketing los dice una
+     o dos veces («77 lotes · 20% vendido»).
+   - **`vidriera`** si el texto habla de lotes, unidades, departamentos,
+     emprendimientos o ambientes.
    - **`sin_detectar`** en cualquier otro caso. No significa «no tiene
      selector»: desde afuera no se distingue de uno que no reconocemos.
+5. **La ficha del emprendimiento.** Para los rubros `desarrolladoras` y
+   `loteos`, si la portada no dio `con_selector`, el probe abre la primera ruta
+   propia con un segmento `desarrollo*`, `emprendimiento*`, `proyecto*` o
+   `loteo*` seguido de otro segmento, y reclasifica con las dos páginas
+   juntas. Guarda la ficha en `Metrics.pagina_emprendimiento`.
+
+### Calibración (03/11, muestra de 13 webs de La Plata y Escobar)
+
+La primera versión pedía dos estados distintos y, para `vidriera`, un PDF más
+una vía de consulta. Dio 1 `con_selector` falso (el pie «derechos reservados»
+más «vendido en un 90%») y 0 `vidriera`. Ninguna de las webs tenía PDF, y el
+requisito de «consultá» o WhatsApp dejaba afuera a las que solo decían
+«Contacto». Con las reglas de arriba, las 10 webs medibles dan `vidriera`.
+Se revisaron a mano 5 (las de las dos fallas) y las 5 son prospectas. Las 3 restantes son 2
+dominios caídos y 1 detrás de un «no soy un robot». **`con_selector` no tiene
+todavía un caso real que lo confirme**: está cubierto solo por el test.
 2. `probe_js.AUDIT_JS` devuelve `texto`: `document.body.innerText`, con tope
    de 20000 caracteres.
 3. `Metrics.vidriera: str | None = None`. `signals._consolidar` lo llena solo
@@ -53,7 +68,7 @@ pytest tests/ -x -q
 ## Alcance
 
 **Tocar:** `prospector/audit/vidriera.py` (nuevo), `prospector/audit/probe_js.py`,
-`prospector/audit/signals.py`, `prospector/models.py`.
+`prospector/audit/signals.py`, `prospector/audit/runner.py`, `prospector/models.py`.
 
 **No tocar:** `rules.py`, `compose/`, `templates/`. Los mensajes para este nicho
 («tus compradores no pueden ver qué unidades quedan libres») los redacta Claude

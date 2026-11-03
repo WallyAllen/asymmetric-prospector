@@ -1,7 +1,8 @@
 """Contrato de la spec 013: si la web de una desarrolladora muestra disponibilidad
-o es una vidriera de renders + PDF + «consultar».
+o es una vidriera de renders + «N lotes disponibles» + «consultá».
 
-Textos y URLs ficticios (`ejemplo.com.ar`): este repo es público.
+Textos y URLs ficticios (`ejemplo.com.ar`): este repo es público. Los casos de
+vidriera imitan, con otros nombres, las dos prospectas revisadas a mano el 03/11.
 """
 from __future__ import annotations
 
@@ -14,49 +15,76 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from prospector.audit.signals import ProbeResult, _consolidar  # noqa: E402
 from prospector.models import Metrics  # noqa: E402
 
-PDF = ["https://ejemplo.com.ar/emprendimientos/torre-norte/brochure.pdf"]
+HOME = "https://www.ejemplo.com.ar/"
 WA = ["https://wa.me/5491100000000"]
 NADA = ["https://ejemplo.com.ar/css/app.css"]
+TABLA = " ".join(f"Unidad {n}A {estado}" for n, estado in
+                 enumerate(["Disponible", "Reservada", "Vendida", "Disponible", "Vendida", "Disponible"]))
 
 
 class TestClasificar(unittest.TestCase):
     def test_tabla_de_disponibilidad_es_con_selector(self):
         from prospector.audit.vidriera import clasificar_vidriera
-        texto = "Unidad 3A Disponible  Unidad 3B Reservada  Unidad 4A Vendida"
-        self.assertEqual("con_selector", clasificar_vidriera(texto, PDF))
+        self.assertEqual("con_selector", clasificar_vidriera(TABLA, []))
 
-    def test_un_solo_estado_no_alcanza(self):
-        # "unidades disponibles" sale en cualquier portada: no demuestra un selector.
+    def test_marketing_y_pie_no_son_un_selector(self):
+        # Club de campo: «vendido en un 90%», «54 lotes disponibles» y el pie.
         from prospector.audit.vidriera import clasificar_vidriera
-        texto = "Últimas unidades disponibles. Descargá el brochure y consultá."
-        self.assertEqual("vidriera", clasificar_vidriera(texto, PDF))
+        texto = ("Barrio Las Acacias, vendido en un 90%. Con 54 lotes disponibles. "
+                 "© 2025 Ejemplo. Todos los derechos reservados")
+        self.assertEqual("vidriera", clasificar_vidriera(texto, WA))
 
-    def test_vidriera_por_pdf_o_brochure_mas_consulta(self):
+    def test_ficha_de_loteo_con_porcentaje_vendido_es_vidriera(self):
         from prospector.audit.vidriera import clasificar_vidriera
-        self.assertEqual("vidriera", clasificar_vidriera("Torre Norte. Consultar", PDF))
-        self.assertEqual("vidriera", clasificar_vidriera("Descargar brochure", WA))
-        self.assertEqual("vidriera", clasificar_vidriera("Pedí más info", PDF))
+        texto = ("CANTIDAD 77 LOTES DISPONIBILIDAD 20% VENDIDO. Lotes con escrituras "
+                 "disponibles. Completá el formulario con tu consulta.")
+        self.assertEqual("vidriera", clasificar_vidriera(texto, NADA))
 
-    def test_sin_pdf_ni_consulta_no_se_afirma_nada(self):
+    def test_sin_whatsapp_ni_consulta_tambien_es_vidriera(self):
+        # Dos de las prospectas del 03/11 solo tenían «Contacto» o «Solicitá una entrevista».
         from prospector.audit.vidriera import clasificar_vidriera
-        self.assertEqual("sin_detectar", clasificar_vidriera("Somos una empresa con 30 años", NADA))
+        self.assertEqual("vidriera", clasificar_vidriera("Semipisos de 1 dormitorio. Departamentos. Ventas", NADA))
+        self.assertEqual("vidriera", clasificar_vidriera("Barrio semicerrado. 43 lotes. Ver más", NADA))
+
+    def test_sin_oferta_no_se_afirma_nada(self):
+        from prospector.audit.vidriera import clasificar_vidriera
+        self.assertEqual("sin_detectar", clasificar_vidriera("Somos una empresa con 30 años", WA))
         self.assertEqual("sin_detectar", clasificar_vidriera("", []))
 
     def test_mayusculas_y_tildes_no_importan(self):
         from prospector.audit.vidriera import clasificar_vidriera
-        texto = "DISPONIBLE · RESERVADO · VENDIDO"
-        self.assertEqual("con_selector", clasificar_vidriera(texto, []))
-        self.assertEqual("vidriera", clasificar_vidriera("CONSULTÁ POR WHATSAPP", PDF))
+        self.assertEqual("con_selector", clasificar_vidriera(TABLA.upper(), []))
+        self.assertEqual("vidriera", clasificar_vidriera("EMPRENDIMIENTO · CONSULTÁ", NADA))
+
+
+class TestPaginaEmprendimiento(unittest.TestCase):
+    def test_primera_ficha_del_mismo_sitio(self):
+        from prospector.audit.vidriera import pagina_emprendimiento
+        recursos = ["https://ejemplo.com.ar/nosotros/", "https://otro.com/desarrollos/x/",
+                    "https://ejemplo.com.ar/desarrollos/", "https://ejemplo.com.ar/desarrollo/pinares#galeria",
+                    "https://ejemplo.com.ar/desarrollos/innovar/"]
+        self.assertEqual("https://ejemplo.com.ar/desarrollo/pinares", pagina_emprendimiento(HOME, recursos))
+
+    def test_ruta_con_sufijo(self):
+        from prospector.audit.vidriera import pagina_emprendimiento
+        recursos = ["https://ejemplo.com.ar/proyectos-terminados/",
+                    "https://ejemplo.com.ar/proyectos-norte/torre-15/"]
+        self.assertEqual("https://ejemplo.com.ar/proyectos-norte/torre-15/", pagina_emprendimiento(HOME, recursos))
+
+    def test_sin_ficha_ni_archivos(self):
+        from prospector.audit.vidriera import pagina_emprendimiento
+        self.assertIsNone(pagina_emprendimiento(HOME, ["https://ejemplo.com.ar/proyectos/torre/plano.pdf"]))
+        self.assertIsNone(pagina_emprendimiento(HOME, []))
 
 
 class TestConsolidar(unittest.TestCase):
     def test_se_mide_si_el_js_trae_texto(self):
-        res = ProbeResult(ok=True, desktop={"texto": "Consultar", "recursos": PDF})
+        res = ProbeResult(ok=True, desktop={"texto": "Lotes. Consultar", "recursos": NADA})
         _consolidar(res)
         self.assertEqual("vidriera", res.metrics.vidriera)
 
     def test_js_viejo_queda_sin_medir(self):
-        res = ProbeResult(ok=True, desktop={"recursos": PDF})
+        res = ProbeResult(ok=True, desktop={"recursos": NADA})
         _consolidar(res)
         self.assertIsNone(res.metrics.vidriera)
 
@@ -64,8 +92,8 @@ class TestConsolidar(unittest.TestCase):
         # Invariante 3: el score mide si la web pierde clientes. Una vidriera
         # prolija funciona; la oportunidad del nicho va en un campo aparte.
         from prospector.audit.rules import evaluar
-        con = ProbeResult(ok=True, desktop={"texto": "Consultar", "recursos": PDF})
-        sin = ProbeResult(ok=True, desktop={"recursos": PDF})
+        con = ProbeResult(ok=True, desktop={"texto": "Lotes. Consultar", "recursos": NADA})
+        sin = ProbeResult(ok=True, desktop={"recursos": NADA})
         _consolidar(con)
         _consolidar(sin)
         self.assertEqual(evaluar(sin)[0], evaluar(con)[0])

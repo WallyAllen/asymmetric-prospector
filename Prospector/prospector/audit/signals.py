@@ -20,7 +20,13 @@ from ..telefono import de_enlace_whatsapp, normalizar
 from ..utils import negocio_domain, slugify
 from .probe_js import AUDIT_JS, WEB_VITALS_INIT_JS
 from .sistema import detectar_sistema
-from .vidriera import clasificar_vidriera
+from .vidriera import clasificar_vidriera, pagina_emprendimiento
+
+_FICHA_JS = """() => ({
+  texto: (document.body?.innerText || '').slice(0, 20000),
+  recursos: Array.from(document.querySelectorAll('a[href]')).map(a => a.href)
+    .filter(u => /^https?:/i.test(u)).slice(0, 400),
+})"""
 
 log = get_logger("señales")
 
@@ -87,7 +93,8 @@ class SiteProbe:
         await context.add_init_script(WEB_VITALS_INIT_JS)
         return context
 
-    async def probe(self, url: str, slug: str | None = None, tienda: bool = False) -> ProbeResult:
+    async def probe(self, url: str, slug: str | None = None, tienda: bool = False,
+                    emprendimiento: bool = False) -> ProbeResult:
         resultado = ProbeResult()
         carpeta = SHOTS_DIR / (slug or slugify(negocio_domain(url) or url))
         carpeta.mkdir(parents=True, exist_ok=True)
@@ -146,7 +153,36 @@ class SiteProbe:
                 resultado.tienda = {"tipo": "no_medido", "pendientes": ["Revisar manualmente el flujo de compra"]}
             finally:
                 await context.close()
+        if emprendimiento and resultado.metrics.vidriera not in (None, "con_selector"):
+            await self._ficha_emprendimiento(resultado, resultado.url_final or url)
         return resultado
+
+    async def _ficha_emprendimiento(self, res: ProbeResult, url: str) -> None:
+        """Spec 013: la portada lista los emprendimientos, la ficha tiene los datos.
+
+        En la muestra del 03/11 las dos prospectas revisadas decían «54 lotes
+        disponibles» o «20% vendido» solo en la ficha; la portada daba
+        `sin_detectar`. Se reclasifica con las dos páginas juntas.
+        """
+        destino = pagina_emprendimiento(url, res.desktop.get("recursos"))
+        if not destino:
+            return
+        context = await self._new_context(mobile=False)
+        try:
+            page = await context.new_page()
+            respuesta = await page.goto(destino, wait_until="domcontentloaded", timeout=self.cfg.nav_timeout_ms)
+            if not respuesta or not respuesta.ok:
+                return
+            await page.wait_for_timeout(600)
+            ficha = await page.evaluate(_FICHA_JS)
+            res.metrics.pagina_emprendimiento = page.url
+            res.metrics.vidriera = clasificar_vidriera(
+                f"{res.desktop.get('texto') or ''} {ficha['texto']}",
+                [*(res.desktop.get("recursos") or []), *ficha["recursos"]])
+        except Exception as exc:  # noqa: BLE001 - sin ficha queda lo medido en la portada
+            log.info("Ficha de emprendimiento sin medir: %s", type(exc).__name__)
+        finally:
+            await context.close()
 
     async def _probe_desktop(self, url: str, res: ProbeResult, carpeta: Path) -> None:
         context = await self._new_context(mobile=False)

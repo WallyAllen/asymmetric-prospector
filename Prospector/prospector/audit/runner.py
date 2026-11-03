@@ -26,6 +26,13 @@ def _slug(lead: Lead) -> str:
     return slugify(negocio_domain(lead.url) or lead.nombre or lead.id)
 
 
+def _es_emprendimiento(lead: Lead) -> bool:
+    # El rubro sale del léxico para no tener dos listas de claves que diverjan;
+    # solo estos rubros pagan la visita extra a la ficha (spec 013).
+    from ..compose.lexicon import rubro_de
+    return rubro_de(lead.nicho, nombre=lead.nombre).plural in {"desarrolladoras", "loteos"}
+
+
 def _auditar_sin_web(lead: Lead) -> Lead:
     hallazgo = rules.finding_sin_web(lead.nombre or "El negocio")
     lead.audit = Audit(score=100, veredicto="sin_web", findings=[hallazgo])
@@ -271,7 +278,8 @@ async def auditar(leads: list[Lead], cfg: Settings, forzar: bool = False,
         """
         nonlocal terminados
         async with semaforo:
-            res = await probe.probe(lead.url, slug=_slug(lead), tienda=es_indumentaria(lead.nicho))
+            res = await probe.probe(lead.url, slug=_slug(lead), tienda=es_indumentaria(lead.nicho),
+                                    emprendimiento=_es_emprendimiento(lead))
         # Un lead que vuelve a medirse sale del descarte si ahora califica.
         if lead.estado == "descartado" and (solo_veredicto or reanudar):
             lead.estado = "auditado"

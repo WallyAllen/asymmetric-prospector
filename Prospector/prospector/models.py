@@ -139,6 +139,7 @@ class Metrics(_Serializable):
     sistema_web: str | None = None
     # Spec 013: con_selector | vidriera | sin_detectar. None = no medido. No suma al score.
     vidriera: str | None = None
+    pagina_emprendimiento: str | None = None   # la ficha que se midió además de la portada
     ano_copyright: int | None = None
     popup_intrusivo: bool | None = None
     items_menu: int | None = None
