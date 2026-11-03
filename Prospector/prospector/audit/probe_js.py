@@ -216,6 +216,9 @@ AUDIT_JS = r"""
         'script[src],link[href],img[src],iframe[src],a[href]'))
       .map(e => e.src || e.href).filter(u => typeof u === 'string' && /^https?:/i.test(u))))
       .slice(0, 400),
+    // Spec 013: el texto visible, para ver si muestra disponibilidad de
+    // unidades o es una vidriera. Se interpreta en `vidriera.py`.
+    texto: (document.body?.innerText || '').slice(0, 20000),
     rects: {
       hero: contentRectOf(heroCandidate),
       nav: rectOf(nav),

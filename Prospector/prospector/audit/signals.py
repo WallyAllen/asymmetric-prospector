@@ -20,6 +20,7 @@ from ..telefono import de_enlace_whatsapp, normalizar
 from ..utils import negocio_domain, slugify
 from .probe_js import AUDIT_JS, WEB_VITALS_INIT_JS
 from .sistema import detectar_sistema
+from .vidriera import clasificar_vidriera
 
 log = get_logger("señales")
 
@@ -328,6 +329,9 @@ def _consolidar(res: ProbeResult) -> None:
     # Sin `recursos` (JS viejo) queda None: no medido, que no es "sin_detectar".
     if "recursos" in d:
         met.sistema_web = detectar_sistema(d.get("generador"), d.get("recursos"))
+    # Igual que arriba: sin `texto` (JS viejo) queda None, no medido.
+    if "texto" in d:
+        met.vidriera = clasificar_vidriera(d.get("texto"), d.get("recursos"))
     met.ano_copyright = d.get("anoCopyright")
     met.popup_intrusivo = bool(d.get("popupIntrusivo"))
     met.items_menu = d.get("itemsMenu")

@@ -1,6 +1,6 @@
 # 013 · El auditor distingue la web de una desarrolladora que muestra disponibilidad de la que es solo una vidriera
 
-> Estado: pendiente · Rama: `013-vidriera` · test en `tests/test_vidriera.py`
+> Estado: implementada por Claude el 03/11 · test en `tests/test_vidriera.py`
 > El rubro `desarrolladoras` y `loteos` ya existe en `compose/lexicon.py` (02/11).
 
 ## Qué pasa hoy

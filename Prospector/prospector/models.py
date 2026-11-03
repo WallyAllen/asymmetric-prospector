@@ -137,6 +137,8 @@ class Metrics(_Serializable):
     generador: str | None = None
     # Spec 012: tokko | wasi | wordpress | wix | ... | sin_detectar. None = no medido.
     sistema_web: str | None = None
+    # Spec 013: con_selector | vidriera | sin_detectar. None = no medido. No suma al score.
+    vidriera: str | None = None
     ano_copyright: int | None = None
     popup_intrusivo: bool | None = None
     items_menu: int | None = None
