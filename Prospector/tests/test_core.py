@@ -240,6 +240,17 @@ class TestLexico(unittest.TestCase):
         self.assertEqual(ciudad_de("Odontologia estética La Plata"), "La Plata")
         self.assertIn("en Mar del Plata", busqueda_de("dentistas en mar del plata"))
 
+    def test_desarrolladoras_y_loteos_no_caen_en_inmobiliaria_ni_reformas(self):
+        for nicho in ("desarrolladora inmobiliaria Pilar", "emprendimientos inmobiliarios Tigre",
+                      "constructora edificios La Plata", "fideicomiso inmobiliario Escobar",
+                      "departamentos en pozo Martínez"):
+            self.assertEqual(rubro_de(nicho).plural, "desarrolladoras", nicho)
+        for nicho in ("loteo Escobar", "venta de lotes La Plata", "barrio privado City Bell"):
+            self.assertEqual(rubro_de(nicho).plural, "loteos", nicho)
+        self.assertEqual(rubro_de("reformas de cocina La Plata").plural, "reformas")
+        self.assertEqual(ciudad_de("departamentos en pozo martinez"), "Martínez")
+        self.assertEqual(ciudad_de("desarrolladora inmobiliaria Vicente Lopez"), "Vicente López")
+
     def test_nicho_desconocido_degrada_sin_romper(self):
         rubro = rubro_de("floristerías Ushuaia")
         self.assertTrue(rubro.accion)

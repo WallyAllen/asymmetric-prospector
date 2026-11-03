@@ -114,6 +114,21 @@ _RUBROS: tuple[tuple[tuple[str, ...], Rubro], ...] = (
         accion="preguntar por horarios y precios",
         no_ve="los cursos, los horarios ni cuánto sale",
         cliente="el que está buscando dónde anotarse")),
+    # Desarrolladoras y loteos en preventa: lo que se les ofrece es el selector de
+    # unidades o de lotes, no arreglar una web rota. Van antes que "inmobiliaria"
+    # ("emprendimientos inmobiliarios" caía ahí y recibía el mail de la falla) y
+    # que "construc" ("constructora edificios" caía en reformas: "el que quiere
+    # arreglar la casa").
+    (("desarrolladora", "emprendimiento", "en pozo", "fideicomiso", "constructora", "preventa"), Rubro(
+        plural="desarrolladoras",
+        accion="ver qué unidades quedan libres",
+        no_ve="qué unidades quedan disponibles ni cuánto salen",
+        cliente="el que está por comprar en pozo")),
+    (("loteo", "lotes", "barrio cerrado", "barrio privado"), Rubro(
+        plural="loteos",
+        accion="ver qué lotes quedan",
+        no_ve="qué lotes quedan libres ni cuánto salen",
+        cliente="el que está buscando terreno")),
     # "tasaciones" es como se buscó a las inmobiliarias de Tigre, Pilar y Mar del
     # Plata: sin la clave caían en el rubro genérico ("hago webs para servicios
     # de la zona") y no recibían los textos del toque 1 para inmobiliarias.
@@ -187,6 +202,7 @@ def rubro_de(nicho: str | None, nombre: str = "") -> Rubro:
 _CIUDADES: tuple[str, ...] = (
     "San Miguel de Tucumán", "Mar del Plata", "Bahía Blanca", "Buenos Aires",
     "La Plata", "Villa Carlos Paz", "San Isidro", "Santa Fe", "La Rioja",
+    "Vicente López", "Tigre", "Pilar", "Escobar", "City Bell", "Martínez",
     "Córdoba", "Mendoza", "Rosario", "Salta", "Quilmes", "Tucumán", "Neuquén",
     "Corrientes", "Posadas", "Resistencia", "San Juan", "San Luis", "Paraná",
     "Barcelona", "Madrid", "Valencia", "Sevilla", "Zaragoza", "Bilbao",
