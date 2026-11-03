@@ -29,8 +29,8 @@ def _slug(lead: Lead) -> str:
 def _es_emprendimiento(lead: Lead) -> bool:
     # El rubro sale del léxico para no tener dos listas de claves que diverjan;
     # solo estos rubros pagan la visita extra a la ficha (spec 013).
-    from ..compose.lexicon import rubro_de
-    return rubro_de(lead.nicho, nombre=lead.nombre).plural in {"desarrolladoras", "loteos"}
+    from ..compose.emprendimiento import es_emprendimiento
+    return es_emprendimiento(lead)
 
 
 def _auditar_sin_web(lead: Lead) -> Lead:

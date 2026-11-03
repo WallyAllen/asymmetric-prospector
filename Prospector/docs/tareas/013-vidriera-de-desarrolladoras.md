@@ -55,6 +55,13 @@ todavía un caso real que lo confirme**: está cubierto solo por el test.
    vidriera funciona, y el invariante 3 dice que el score mide solo si la web
    pierde clientes. La oportunidad del nicho va en este campo aparte.
 
+### Parte 2: mensajes (03/11)
+
+`compose/emprendimiento.py` decide a quién se le escribe (sin web, o
+`vidriera`) y arma el gancho; los textos están en `lexicon.py`, sección
+«Spec 013». Estos leads no pasan por `regla_toque1` ni por el umbral de score.
+`con_selector` se descarta con motivo. Contrato: `tests/test_emprendimiento_mensajes.py`.
+
 ## Criterio de aceptación
 
 ```

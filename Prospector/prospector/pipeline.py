@@ -9,6 +9,7 @@ import asyncio
 
 from .audit import auditar
 from .compose import redactar_mail_v6, redactar_whatsapp
+from .compose.emprendimiento import oportunidad as oportunidad_emprendimiento
 from .config import (AUDITED_FILE, COMPOSED_FILE, RAW_FILE, Settings, ensure_dirs, settings)
 from .deliver import enviar, exportar_preview, exportar_whatsapp
 from .logging_setup import get_logger
@@ -128,6 +129,12 @@ def redactar_correos(cfg: Settings = settings, forzar: bool = False,
     leads = merge_leads(load_leads(COMPOSED_FILE), load_leads(AUDITED_FILE))
     objetivo = [l for l in leads if coincide_nicho(l.nicho, nicho)]
     for lead in objetivo:
+        # Spec 013: una vidriera de desarrolladora funciona (score bajo) y es justo
+        # a quien se le escribe; si se descartó por score antes, vuelve a la cola.
+        if oportunidad_emprendimiento(lead):
+            if lead.estado == "descartado" and (lead.motivo_descarte or "").startswith("score "):
+                lead.estado, lead.motivo_descarte = "auditado", None
+            continue
         if (lead.audit and lead.audit.score < cfg.audit.min_score
                 and lead.estado in {"auditado", "listo", "listo_whatsapp", "descartado"}):
             lead.email_draft = None

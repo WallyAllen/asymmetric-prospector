@@ -406,3 +406,33 @@ PROPIEDADES_MAIL_V6 = {
         "Tu web nueva se adapta a lo que uses para las propiedades.",
     ),
 }
+
+
+# ─────────────────────────────── Spec 013: desarrolladoras y loteos ───────────────────────────────
+# Acá no hay falla que contar: la web anda (score bajo) y muestra el proyecto. Lo que
+# el comprador no puede hacer es ver qué queda libre, y eso es lo que se vende. La
+# observación se comprueba abriendo la ficha que midió el auditor: en la muestra del
+# 03/11 ninguna de las 10 webs mostraba el estado por unidad. {emp} es el nombre del
+# emprendimiento (de la ruta de la ficha; {emp1} cuando hace falta uno solo), {u}/{us} el plural/singular y {a} su
+# género: «unidad reservada», «lote reservado».
+UNIDADES = {"desarrolladoras": ("unidades", "unidad", "a"), "loteos": ("lotes", "lote", "o")}
+OBSERVACION_VIDRIERA = (
+    "Entré a {d} y miré {emp}: está la info del proyecto, pero no se ve qué {u} quedan libres.",
+    "Miré {emp} en {d}. Se ve el proyecto, pero no qué {u} siguen disponibles.",
+    "Abrí {d}, miré {emp} y no encontré cómo ver qué {u} quedan.",
+)
+CONSECUENCIA_VIDRIERA = (
+    "Para saber si queda algo, el comprador tiene que escribir y esperar, y muchos no escriben.",
+    "El interesado tiene que preguntar qué queda, y el que no pregunta se va a mirar otro proyecto.",
+    "El que llega con ganas de comprar no sabe si todavía hay algo para él, y sigue de largo.",
+)
+OFERTA_VIDRIERA = (
+    "Te armo un boceto de {emp1} donde cada {us} se toca y muestra si sigue libre, con WhatsApp para consultar.",
+    "Puedo armarte un boceto de {emp1} con cada {us} marcad{a} como libre, reservad{a} o vendid{a}.",
+    "Te hago un boceto de {emp1} con el estado de cada {us} a la vista y un WhatsApp en cada un{a}.",
+)
+OFERTA_SIN_WEB_EMPRENDIMIENTO = (
+    "Te armo un boceto de una página con tus emprendimientos y qué {u} quedan libres en cada uno.",
+    "Puedo armarte un boceto de una página donde se ve qué {u} te quedan y se consulta por WhatsApp.",
+)
+ASUNTOS_VIDRIERA = ("qué {u} quedan", "una idea para la web", "{u} disponibles en la web")

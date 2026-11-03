@@ -33,6 +33,7 @@ from ..config import ComposeSettings
 from ..logging_setup import get_logger
 from ..models import EmailDraft, Finding, Lead
 from ..utils import dialecto_por_url
+from . import emprendimiento as emp
 from .lexicon import (CIERRE, CIERRE_INACCESIBLE, CONSECUENCIA_INMOBILIARIA, GENERICO,
                       IDENTIDAD_V6, OBSERVACION, OFERTA, PRESENTACIONES_V5, SALUDOS_V5, VERBO,
                       VERBO_CELU, busqueda_de, elegir, rubro_de)
@@ -198,13 +199,17 @@ def componer_whatsapp(lead: Lead, cfg: ComposeSettings) -> EmailDraft:
     busqueda = busqueda_de(lead.nicho)
     dominio = dominio_de(lead)
     dialecto = dialecto_por_url(lead.url)
-    principal = regla_toque1(lead) if lead.url else None
-    regla = principal.rule_id if principal else ("sin_web" if not lead.url else "")
+    # Spec 013: en una vidriera el gancho es lo que el comprador no ve, no una falla.
+    vidriera = bool(lead.url) and emp.oportunidad(lead)
+    principal = regla_toque1(lead) if (lead.url and not vidriera) else None
+    regla = "vidriera" if vidriera else (principal.rule_id if principal else ("sin_web" if not lead.url else ""))
     inaccesible = regla == "sitio_inaccesible"
     inmobiliaria = rubro.plural == "inmobiliarias"
     prueba = frase_prueba(cfg)
 
     plural = rubro.plural if (lead.url and rubro is not GENERICO) else None
+    if emp.es_emprendimiento(lead):
+        plural = emp.PLURAL_PRESENTACION
     saludos = SALUDOS_V5 if plural else SALUDOS
     variante = elegir(VARIANTES_V6, lead.id, "variante_v6") if (inmobiliaria and cfg.sender_site) else "corta"
     if variante == "identidad":
@@ -222,7 +227,12 @@ def componer_whatsapp(lead: Lead, cfg: ComposeSettings) -> EmailDraft:
             Cliente=mayuscula_inicial(rubro.cliente), accion=rubro.accion)
         cuerpo_medio = f"{apertura}{dato} {fuga}"
         oferta = ("Te armo un boceto de un catálogo con prendas, talles y pedidos para revisar en WhatsApp."
-                  if rubro.plural == "tiendas de ropa" else elegir(OFERTAS_SIN_WEB, lead.id, "oferta_wa"))
+                  if rubro.plural == "tiendas de ropa" else
+                  emp.oferta_vidriera(lead) if emp.es_emprendimiento(lead) else
+                  elegir(OFERTAS_SIN_WEB, lead.id, "oferta_wa"))
+    elif vidriera:
+        cuerpo_medio = emp.hallazgo_vidriera(lead, dominio)
+        oferta = emp.oferta_vidriera(lead)
     elif inmobiliaria and principal:
         campos = dict(d=dominio, s=_segundos(lead),
                       v=elegir(VERBO, lead.id, "verbo").format(d=dominio),
@@ -295,7 +305,13 @@ def redactar_whatsapp(leads: list[Lead], cfg, forzar: bool = False,
             lead.email_draft, lead.estado = None, "revisar_web"
             lead.motivo_descarte = f"la web respondió HTTP {estado_http} al auditor: revisar a mano"
             continue
-        if lead.url and regla_toque1(lead) is None:
+        if lead.url and emp.es_emprendimiento(lead):
+            if not emp.oportunidad(lead):
+                sin_falla += 1
+                lead.email_draft, lead.estado = None, "descartado"
+                lead.motivo_descarte = emp.motivo_sin_oportunidad(lead)
+                continue
+        elif lead.url and regla_toque1(lead) is None:
             sin_falla += 1
             lead.email_draft, lead.estado = None, "descartado"
             lead.motivo_descarte = "sin falla verificable para toque 1"

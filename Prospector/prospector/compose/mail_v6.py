@@ -12,7 +12,8 @@ from datetime import date
 
 from ..audit.sistema import perfil_sistema
 from ..models import EmailDraft, Lead
-from .lexicon import (CIERRE_INACCESIBLE, CIERRE_MAIL_V6, CONSECUENCIA_INMOBILIARIA,
+from . import emprendimiento as emp
+from .lexicon import (ASUNTOS_VIDRIERA, UNIDADES, CIERRE_INACCESIBLE, CIERRE_MAIL_V6, CONSECUENCIA_INMOBILIARIA,
                       GENERICO, NOMBRE_SISTEMA, OBSERVACION, OFERTA, PROPIEDADES_MAIL_V6, PRESENTACIONES_MAIL_V6, QUE_HAGO_MAIL_V6, REPUTACION_MAIL_V6,
                       SALUDOS_MAIL_V6, VERBO, VERBO_CELU, elegir, rubro_de)
 from .whatsapp import OFERTAS_CON_WEB, MAX_DIAS_AUDITORIA, _auditoria_vieja, _segundos, estilo_felipe, hallazgo_generico, regla_toque1
@@ -26,7 +27,27 @@ def firma_v6(cfg, oficio="webs para inmobiliarias") -> str:
     return "\n".join(l for l in lineas if l)
 
 
+def componer_mail_emprendimiento(lead: Lead, cfg) -> EmailDraft:
+    """Spec 013: mismo formato que el v6, con el gancho de lo que el comprador no ve."""
+    oficio = f"webs para {emp.PLURAL_PRESENTACION}"
+    saludo = elegir(SALUDOS_MAIL_V6, lead.id, "saludo_mail")
+    presentacion = elegir(PRESENTACIONES_MAIL_V6, lead.id, "presentacion_mail").format(
+        nombre=cfg.sender_name.split()[0], oficio=oficio)
+    rep = reputacion(lead) if ((lead.resenas or 0) >= 30 and (lead.rating or 0) >= 4.5) else ""
+    linea_rep = elegir(REPUTACION_MAIL_V6, lead.id, "rep_mail").format(rep=rep) if rep else ""
+    bloques = [f"{saludo} {presentacion}",
+               " ".join(x for x in (linea_rep, emp.hallazgo_vidriera(lead, dominio_de(lead))) if x),
+               f"{emp.oferta_vidriera(lead)} {elegir(CIERRE_MAIL_V6, lead.id, 'cierre_mail')}"]
+    u = UNIDADES[rubro_de(lead.nicho, nombre=lead.nombre).plural][0]
+    cuerpo = "\n\n".join(bloques) + "\n\n" + firma_v6(cfg, oficio)
+    return EmailDraft(asunto=estilo_felipe(elegir(ASUNTOS_VIDRIERA, lead.id, "asunto").format(u=u)),
+                      cuerpo=estilo_felipe(limpiar(cuerpo)), generado_por=VERSION_MAIL,
+                      regla="vidriera")
+
+
 def componer_mail_v6(lead: Lead, cfg) -> EmailDraft:
+    if emp.oportunidad(lead):
+        return componer_mail_emprendimiento(lead, cfg)
     rubro = rubro_de(lead.nicho, nombre=lead.nombre)
     oficio = "páginas web" if rubro is GENERICO else f"webs para {rubro.plural}"
     principal = regla_toque1(lead)
@@ -93,7 +114,12 @@ def redactar_mail_v6(leads, cfg, forzar: bool = False, hoy: date | None = None):
             lead.email_draft, lead.estado = None, "revisar_web"
             lead.motivo_descarte = f"la web respondió HTTP {http} al auditor: revisar a mano"
             continue
-        if regla_toque1(lead) is None:
+        if emp.es_emprendimiento(lead):
+            if not emp.oportunidad(lead):
+                lead.email_draft, lead.estado = None, "descartado"
+                lead.motivo_descarte = emp.motivo_sin_oportunidad(lead)
+                continue
+        elif regla_toque1(lead) is None:
             lead.email_draft, lead.estado = None, "descartado"
             lead.motivo_descarte = "sin falla verificable para toque 1"
             continue
