@@ -21,7 +21,7 @@ from ..logging_setup import get_logger
 from . import traza_borrador
 from ..models import Lead
 from ..storage import load_suppression, read_json, write_json
-from ..telefono import para_whatsapp
+from ..telefono import normalizar, para_whatsapp
 from ..utils import slugify
 from .quota import Quota
 
@@ -72,6 +72,30 @@ def _limpiar_huerfanos(vigentes: set[str]) -> None:
 
 # ─────────────────────────────── Cola ───────────────────────────────
 
+def _ya_escritos(leads: list[Lead], cfg: Settings) -> tuple[set[str], set[str]]:
+    """IDs y números a los que ya se les escribió, según el registro.
+
+    El registro es la fuente de verdad, no `lead.estado`: dos procesos que
+    guardan `leads_listos.json` a la vez (el envío y un `compose` en otra
+    terminal) se pisan, y el último devuelve a `listo_whatsapp` lo que el otro
+    había marcado enviado. Así volvieron a la cola 29 chats ya escritos.
+    De paso se repara el estado, para que el próximo guardado lo deje bien.
+    El número cubre el mismo negocio bajo otro id (otra búsqueda, otra ficha).
+    """
+    registro = {e["id"]: e for e in (read_json(WHATSAPP_SENT_FILE, []) or []) if e.get("id")}
+    numeros = {e.get("e164") or normalizar(e.get("telefono"), cfg.whatsapp.country_code).e164
+               for e in registro.values()}
+    for lead in leads:
+        entrada = registro.get(lead.id)
+        if entrada and lead.estado == "listo_whatsapp":
+            lead.estado, lead.canal = "enviado_whatsapp", "whatsapp"
+            lead.enviado_el = lead.enviado_el or entrada.get("enviado_el")
+        if lead.id in registro and (numero := para_whatsapp(lead, cfg.whatsapp.country_code)):
+            numeros.add(numero.e164)
+    numeros.discard("")
+    return set(registro), numeros
+
+
 def cola_pendiente(leads: list[Lead], cfg: Settings = settings,
                    permitir_no_verificados: bool = False) -> list[Lead]:
     """Leads listos para escribir por WhatsApp, ordenados por oportunidad.
@@ -81,6 +105,7 @@ def cola_pendiente(leads: list[Lead], cfg: Settings = settings,
     correo.
     """
     suprimidos = load_suppression()
+    ids_enviados, numeros_enviados = _ya_escritos(leads, cfg)
 
     def esta_suprimido(lead: Lead) -> bool:
         candidatos = {(lead.telefono or "").strip().lower(), lead.id.lower()}
@@ -91,7 +116,9 @@ def cola_pendiente(leads: list[Lead], cfg: Settings = settings,
         lead for lead in leads
         if lead.estado == "listo_whatsapp" and lead.email_draft
         and not esta_suprimido(lead)
+        and lead.id not in ids_enviados
         and (numero := para_whatsapp(lead, cfg.whatsapp.country_code))
+        and numero.e164 not in numeros_enviados
         and (permitir_no_verificados or numero.verificado)
     ]
     # Los números no verificados solo entran si el operador los pide expresamente.
@@ -122,6 +149,7 @@ def registrar_envio(lead: Lead) -> None:
         "id": lead.id,
         "nombre": lead.nombre,
         "telefono": lead.telefono,
+        "e164": para_whatsapp(lead).e164,
         "url": lead.url,
         "nicho": lead.nicho,
         "score": lead.audit.score if lead.audit else None,

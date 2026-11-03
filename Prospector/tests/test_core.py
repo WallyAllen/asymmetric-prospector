@@ -459,6 +459,30 @@ class TestTelefono(unittest.TestCase):
         self.assertEqual(2, len(cola_whatsapp([comprobado, supuesto],
                                               permitir_no_verificados=True)))
 
+    def test_cola_whatsapp_no_reabre_chats_ya_escritos(self):
+        """El registro manda aunque una fusión haya devuelto el lead a la cola."""
+        import json
+        import tempfile
+        from unittest import mock
+        from prospector.deliver import whatsapp as entrega
+
+        def listo(nombre, enlace):
+            return Lead(nombre=nombre, estado="listo_whatsapp", whatsapp_verificado=enlace,
+                        email_draft=EmailDraft(cuerpo="Hola"))
+
+        escrito = listo("Ya escrito", "https://wa.me/5492216000000")
+        mismo_numero = listo("Otra ficha", "https://wa.me/5492216000000")
+        nuevo = listo("Nuevo", "https://wa.me/5492216000001")
+        with tempfile.TemporaryDirectory() as tmp:
+            archivo = Path(tmp) / "registro_whatsapp.json"
+            archivo.write_text(json.dumps([{"id": escrito.id, "telefono": None,
+                                            "enviado_el": "2026-10-26T15:00:00+00:00"}]))
+            with mock.patch.object(entrega, "WHATSAPP_SENT_FILE", archivo):
+                cola = cola_whatsapp([escrito, mismo_numero, nuevo])
+        self.assertEqual([nuevo], cola)
+        self.assertEqual("enviado_whatsapp", escrito.estado)
+        self.assertEqual("2026-10-26T15:00:00+00:00", escrito.enviado_el)
+
     def test_sin_nada_mejor_se_usa_el_fijo_pero_marcado(self):
         lead = Lead(nombre="X", url="https://x.com.ar", telefono="02214219413")
         lead.audit = Audit(score=80, veredicto="critico", metrics=Metrics())

@@ -185,8 +185,10 @@ def load_suppression() -> set[str]:
         return set()
     entries = set()
     for line in SUPPRESSION_FILE.read_text(encoding="utf-8").splitlines():
-        line = line.strip().lower()
-        if line and not line.startswith("#"):
+        # El comentario va en la misma línea ("02233041586  # pidió la baja"):
+        # sin cortarlo, la entrada nunca coincidía con nada.
+        line = line.split("#", 1)[0].strip().lower()
+        if line:
             entries.add(line)
     return entries
 

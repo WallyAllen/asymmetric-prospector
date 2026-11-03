@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from prospector.config import COMPOSED_FILE, settings  # noqa: E402
 from prospector.deliver import cola_whatsapp, cuota_whatsapp, registrar_whatsapp  # noqa: E402
 from prospector.telefono import para_whatsapp  # noqa: E402
-from prospector.storage import load_leads, save_leads, to_absolute  # noqa: E402
+from prospector.storage import load_leads, to_absolute, upsert  # noqa: E402
 from prospector.utils import coincide_nicho  # noqa: E402
 
 def copiar_imagen(ruta: Path) -> bool:
@@ -140,15 +140,18 @@ def main() -> int:
             print("          ✓ captura en el portapapeles: Ctrl+V para pegarla")
 
         resultado = input("          ¿Enviado? (ENTER sí / 'n' no / 'x' sin WhatsApp): ").strip().lower()
+        # `upsert` y no `save_leads(leads)`: la tanda puede durar una hora, y
+        # guardar la foto que se cargó al empezar pisaba lo que otro proceso
+        # hubiera escrito mientras tanto.
         if resultado == "x":
             lead.estado = "sin_whatsapp"
             lead.motivo_descarte = "Número sin acceso a WhatsApp, comprobado manualmente"
-            save_leads(COMPOSED_FILE, leads)
+            upsert(COMPOSED_FILE, [lead])
             print("          ↷ registrado sin WhatsApp; sale de la cola")
         elif resultado == "":
             registrar_whatsapp(lead)
             cuota.anotar()
-            save_leads(COMPOSED_FILE, leads)
+            upsert(COMPOSED_FILE, [lead])
             print(f"          ✓ registrado ({cuota.resumen})")
             if cuota.restantes <= 0:
                 print("\nCuota diaria alcanzada. Mejor cortar acá.")
