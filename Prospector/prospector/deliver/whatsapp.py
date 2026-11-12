@@ -13,6 +13,7 @@ ni canal, ni registro. Resultado: 56 mensajes mandados sin ningún rastro y un
 """
 from __future__ import annotations
 
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -96,6 +97,52 @@ def _ya_escritos(leads: list[Lead], cfg: Settings) -> tuple[set[str], set[str]]:
     return set(registro), numeros
 
 
+# Qué tan atractivo es el rubro como cliente, de mayor a menor. Hace falta porque
+# el score casi no ordena: en la cola del 12/11/2026, 580 de 673 tenían 100, y
+# entre ellos mandaba el orden en que se minó (los primeros 50 eran corralones).
+# El criterio sale de las dos ventas (Monte, Portillo Kus) y de lo que frenó al
+# resto: capacidad de pago, y que la web sirva a una línea de ingreso concreta
+# (unidades, autos, propiedades, reservas). No es tasa de respuesta por rubro:
+# con 21 respuestas registradas esa cuenta todavía no dice nada.
+# Se recorre en orden y gana la primera clave contenida en el nicho, así que lo
+# específico va antes ("construccion de piletas" antes que "pileta").
+# ponytail: una tupla alcanza; si el peso se calibra con respuestas, va a config
+_ATRACTIVO_NICHO: tuple[tuple[tuple[str, ...], int], ...] = (
+    # Ticket alto y cada consulta es una venta grande.
+    (("desarrolladora", "emprendimiento", "loteo", "lotes", "barrio cerrado",
+      "concesionaria"), 4),
+    # Donde cerramos, con molde hecho, o donde la web trae reservas directas.
+    (("inmobiliari", "propiedades", "tasacion", "martillero", "corredor",
+      "alquiler temporario", "construccion de piletas", "constructora",
+      "arquitectura"), 3),
+    # Profesionales y oficios con ticket medio; la mayoría tiene molde.
+    (("abogad", "juridic", "odontolog", "dentist", "kinesiolog", "fisioter",
+      "aire acondicionado", "corralon", "consorcio", "toldo", "cerramiento",
+      "estudiant", "residencia", "taller", "mecanic", "veterinari", "contad",
+      "contable", "nutricion"), 2),
+    # Servicio chico o recurrente de bajo ticket: pagar una web les cuesta más.
+    (("pileta", "fumigac", "plaga", "parquiz", "jardin", "pasto", "mosquiter",
+      "academia", "ingles"), 0),
+    # Venden webs: somos su competencia, no su proveedor.
+    (("marketing", "agencia", "diseno web"), -1),
+)
+
+
+def atractivo_nicho(nicho: str | None) -> int:
+    """Peso del rubro para desempatar la cola; 1 si no se reconoce."""
+    texto = unicodedata.normalize("NFKD", nicho or "").encode("ascii", "ignore").decode().lower()
+    for claves, peso in _ATRACTIVO_NICHO:
+        if any(clave in texto for clave in claves):
+            return peso
+    return 1
+
+
+def _ficha_fuerte(lead: Lead) -> bool:
+    """4,8 o más con 100 reseñas o más: la única señal de la ficha que separó
+    a los que respondieron y pagaron (vault: «Lo que cerró a Monte y Portillo»)."""
+    return (lead.rating or 0) >= 4.8 and (lead.resenas or 0) >= 100
+
+
 def cola_pendiente(leads: list[Lead], cfg: Settings = settings,
                    permitir_no_verificados: bool = False) -> list[Lead]:
     """Leads listos para escribir por WhatsApp, ordenados por oportunidad.
@@ -125,6 +172,9 @@ def cola_pendiente(leads: list[Lead], cfg: Settings = settings,
     listos.sort(key=lambda l: (
         -para_whatsapp(l, cfg.whatsapp.country_code).confianza,
         -(l.audit.score if l.audit else 0),
+        -atractivo_nicho(l.nicho),
+        not _ficha_fuerte(l),
+        -(l.resenas or 0),
     ))
     return listos
 

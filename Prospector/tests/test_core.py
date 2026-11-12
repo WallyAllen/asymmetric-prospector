@@ -459,6 +459,28 @@ class TestTelefono(unittest.TestCase):
         self.assertEqual(2, len(cola_whatsapp([comprobado, supuesto],
                                               permitir_no_verificados=True)))
 
+    def test_cola_whatsapp_a_igual_score_va_primero_el_nicho_atractivo(self):
+        """El score casi siempre empata en 100: decide el rubro, después la ficha."""
+        from prospector.models import Metrics
+
+        def listo(nombre, nicho, sufijo, rating=None, resenas=None):
+            lead = Lead(nombre=nombre, nicho=nicho, estado="listo_whatsapp",
+                        telefono=f"0221 421-{sufijo}", rating=rating, resenas=resenas,
+                        email_draft=EmailDraft(cuerpo="Hola"))
+            lead.audit = Audit(score=100, veredicto="critico", metrics=Metrics())
+            return lead
+
+        agencia = listo("Agencia", "agencias de marketing Ciudad Ficticia", "0001")
+        fumigacion = listo("Plagas", "fumigacion Ciudad Ficticia", "0002")
+        taller = listo("Taller", "talleres mecanicos Ciudad Ficticia", "0003")
+        inmo_chica = listo("Inmo chica", "inmobiliarias Ciudad Ficticia", "0004", 4.2, 12)
+        inmo_fuerte = listo("Inmo fuerte", "inmobiliarias Ciudad Ficticia", "0005", 4.9, 150)
+        concesionaria = listo("Autos", "concesionaria autos usados Ciudad Ficticia", "0006")
+        cola = cola_whatsapp([agencia, fumigacion, taller, inmo_chica, concesionaria, inmo_fuerte],
+                             permitir_no_verificados=True)
+        self.assertEqual(["Autos", "Inmo fuerte", "Inmo chica", "Taller", "Plagas", "Agencia"],
+                         [l.nombre for l in cola])
+
     def test_cola_whatsapp_no_reabre_chats_ya_escritos(self):
         """El registro manda aunque una fusión haya devuelto el lead a la cola."""
         import json
