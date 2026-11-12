@@ -37,6 +37,12 @@ from urllib.parse import parse_qs, urlparse
 # Argentina intercala un 9; España, México (hoy) y el resto de esta lista no.
 _MOVIL_NACIONAL = {"54": "9"}
 
+# Largo del número nacional (área + abonado, sin 0 ni 15). En Argentina es
+# siempre 10. Sin este control, el 12/11/2026 había 34 números de la cola de
+# WhatsApp con 7 a 13 dígitos: sin característica ("4239-3700" → 54 4239 3700,
+# el número de otro) o con la altura de la dirección pegada adelante.
+_LARGO_NACIONAL = {"54": 10}
+
 # Un E.164 sin el "+" tiene entre 8 y 15 dígitos.
 _LARGO_MIN, _LARGO_MAX = 8, 15
 
@@ -102,8 +108,13 @@ def normalizar(crudo: str | None, cc: str = "54") -> Telefono:
             # Otro país: se respeta tal cual, no se le aplica el plan local.
             return _acotar(digitos, "internacional")
         resto = digitos[len(cc):]
+        largo = _LARGO_NACIONAL.get(cc)
         if movil and resto.startswith(movil) and len(resto) >= 10:
+            if largo and len(resto) != largo + len(movil):
+                return SIN_TELEFONO
             return _acotar(digitos, "movil")
+        if largo and len(resto) != largo:
+            return SIN_TELEFONO
         return _acotar(digitos, "fijo")
 
     nacional = digitos.lstrip("0")     # el 0 es prefijo de larga distancia
@@ -117,6 +128,10 @@ def normalizar(crudo: str | None, cc: str = "54") -> Telefono:
     if coincidencia:
         area, abonado = coincidencia.groups()
         return _acotar(f"{cc}{movil}{area}{abonado}", "movil")
+
+    largo = _LARGO_NACIONAL.get(cc)
+    if largo and len(nacional) != largo:
+        return SIN_TELEFONO
 
     # Sin 15 y sin prefijo internacional: es una línea fija. NO se le pone el
     # 9: eso no da el celular del negocio, da el de otra persona.
@@ -148,6 +163,26 @@ def de_enlace_whatsapp(href: str | None) -> Telefono:
         return SIN_TELEFONO
     tipo = "movil" if digitos.startswith("549") else "fijo"
     return Telefono(digitos, tipo, verificado=True)
+
+
+def como_celular(tel: Telefono, cc: str = "54") -> Telefono:
+    """El mismo número leído como celular: con el 9, para el segundo intento.
+
+    Maps guarda muchos celulares sin el 15 (`011 3555-0100`) y `normalizar` los
+    toma por fijos, porque escritos así no se distinguen. Ni la metadata de
+    `phonenumbers` los separa: el 12/11/2026 dio "válido como fijo y como
+    celular" a 627 de 671 números de la cola, y a 112 de los 124 que WhatsApp
+    ya había rechazado. El único árbitro es WhatsApp.
+
+    Por eso esto nunca se usa solo: se ofrece después de que la versión fija
+    dio "no está en WhatsApp", y se manda únicamente si el chat que se abre es
+    del negocio. Si el número era un fijo de verdad, con el 9 es el celular de
+    otra persona, que es el bug que este módulo existe para evitar.
+    """
+    movil = _MOVIL_NACIONAL.get(cc, "")
+    if not movil or tel.verificado or tel.tipo != "fijo" or not tel.e164.startswith(cc):
+        return SIN_TELEFONO
+    return Telefono(f"{cc}{movil}{tel.e164[len(cc):]}", "movil")
 
 
 def para_whatsapp(lead, cc: str = "54") -> Telefono:

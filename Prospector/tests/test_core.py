@@ -418,6 +418,22 @@ class TestTelefono(unittest.TestCase):
         for basura in ("236790221479511", "123", "", None):
             self.assertFalse(normalizar(basura))
 
+    def test_un_numero_argentino_tiene_diez_digitos_nacionales(self):
+        """Sin área, o con dígitos de la dirección pegados, es el número de otro."""
+        for basura in ("42393700", "122253784", "4201150646564", "102304430012", "+5442393700"):
+            with self.subTest(basura=basura):
+                self.assertFalse(normalizar(basura))
+        self.assertEqual("541135550100", normalizar("01135550100").e164)
+        self.assertEqual("5492214219413", normalizar("+54 9 221 421 9413").e164)
+
+    def test_variante_celular_solo_de_un_fijo_sin_verificar(self):
+        from prospector.telefono import como_celular
+        self.assertEqual("5491135550100", como_celular(normalizar("01135550100")).e164)
+        self.assertEqual("movil", como_celular(normalizar("01135550100")).tipo)
+        self.assertFalse(como_celular(normalizar("0221 15-421-9413")))   # ya es celular
+        self.assertFalse(como_celular(de_enlace_whatsapp("https://wa.me/542214219413")))
+        self.assertFalse(como_celular(normalizar("+34932460805")))
+
     def test_el_wame_de_su_web_gana_sobre_el_fijo_de_maps(self):
         lead = Lead(nombre="X", url="https://x.com.ar", telefono="02214219413")
         lead.audit = Audit(score=80, veredicto="critico",

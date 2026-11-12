@@ -34,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from prospector.config import COMPOSED_FILE, settings  # noqa: E402
 from prospector.deliver import cola_whatsapp, cuota_whatsapp, registrar_whatsapp  # noqa: E402
-from prospector.telefono import para_whatsapp  # noqa: E402
+from prospector.telefono import como_celular, para_whatsapp  # noqa: E402
 from prospector.storage import load_leads, to_absolute, upsert  # noqa: E402
 from prospector.utils import coincide_nicho  # noqa: E402
 
@@ -143,6 +143,17 @@ def main() -> int:
         # `upsert` y no `save_leads(leads)`: la tanda puede durar una hora, y
         # guardar la foto que se cargó al empezar pisaba lo que otro proceso
         # hubiera escrito mientras tanto.
+        if resultado == "x" and (celular := como_celular(numero, cfg.whatsapp.country_code)):
+            # Maps guarda muchos celulares sin el 15: el mismo número con 9 puede
+            # ser el WhatsApp del negocio. O el de un desconocido, si era un fijo.
+            print(f"          ↻ probando como celular: +{celular.e164}")
+            print("          ⚠ mandalo SOLO si el chat es del negocio (nombre o perfil de empresa)")
+            webbrowser.open(f"https://wa.me/{celular.e164}?text={urllib.parse.quote(borrador.cuerpo)}")
+            resultado = input("          ¿Enviado? (ENTER sí / 'n' no / 'x' tampoco): ").strip().lower()
+            if resultado == "":
+                # Comprobado a mano: la próxima vez sale directo como verificado.
+                lead.whatsapp_verificado = f"https://wa.me/{celular.e164}"
+                lead.whatsapp_fuente = "celular sin 15 en Maps, comprobado en el chat"
         if resultado == "x":
             lead.estado = "sin_whatsapp"
             lead.motivo_descarte = "Número sin acceso a WhatsApp, comprobado manualmente"
