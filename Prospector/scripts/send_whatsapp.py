@@ -114,8 +114,10 @@ def main() -> int:
 
     for i, lead in enumerate(tanda, 1):
         numero = para_whatsapp(lead, cfg.whatsapp.country_code)
-        probo_celular = args.reintentar_celular
-        if probo_celular:
+        # Un 011 2xxx/3xxx ya viene con el 9: probarlo como fijo solo daba
+        # "no tiene WhatsApp" antes de llegar al número bueno.
+        probo_celular = args.reintentar_celular or numero.tipo == "movil_probable"
+        if args.reintentar_celular and numero.tipo != "movil_probable":
             numero = como_celular(numero, cfg.whatsapp.country_code)
         if not numero:
             print(f"[{i}/{len(tanda)}] {lead.etiqueta}: sin número usable "
@@ -128,7 +130,7 @@ def main() -> int:
               f"{len(borrador.cuerpo.split())} palabras")
         print(f"          +{numero.e164} · {numero.etiqueta}")
         if probo_celular:
-            print("          ⚠ el fijo no tenía WhatsApp: mandalo SOLO si el chat es del negocio")
+            print("          ⚠ número con 9 agregado: mandalo SOLO si el chat es del negocio")
         elif numero.tipo == "fijo":
             print("          ⚠ si no tiene WhatsApp Business, el chat no va a existir: no fuerces el envío")
 

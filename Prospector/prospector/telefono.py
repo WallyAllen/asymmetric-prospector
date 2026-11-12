@@ -72,13 +72,15 @@ class Telefono:
             return 0
         if self.verificado:
             return 3
-        return {"movil": 2, "internacional": 2, "fijo": 1}.get(self.tipo, 1)
+        return {"movil": 2, "internacional": 2, "fijo": 1, "movil_probable": 1}.get(self.tipo, 1)
 
     @property
     def etiqueta(self) -> str:
         if self.verificado:
             return "WhatsApp publicado por el negocio"
-        return {"movil": "celular", "fijo": "línea fija (puede no tener WhatsApp)",
+        return {"movil": "celular",
+                "movil_probable": "celular cargado sin 15: confirmá que el chat sea del negocio",
+                "fijo": "línea fija (puede no tener WhatsApp)",
                 "internacional": "número internacional"}.get(self.tipo, "sin teléfono usable")
 
 
@@ -190,6 +192,18 @@ def como_celular(tel: Telefono, cc: str = "54") -> Telefono:
     return Telefono(f"{cc}{movil}{tel.e164[len(cc):]}", "movil")
 
 
+def _celular_sin_15(tel: Telefono) -> bool:
+    """Un 011 2xxx o 3xxx: en el AMBA los fijos empiezan con 4, 5 o 6.
+
+    En el historial, los 011 que WhatsApp rechazó como fijo eran 4xxx y 5xxx,
+    y los que sí abrieron, 4xxx a 7xxx. Ningún 3xxx abrió como fijo. Y el
+    12/11/2026 la primera concesionaria de la cola tenía su `011 3xxx-xxxx` en
+    Maps y publicaba ese número con el 9 en su Linktree. Fuera del 011 no hay
+    un corte así de limpio, y ahí sigue mandando `como_celular` a pedido.
+    """
+    return tel.tipo == "fijo" and not tel.verificado and tel.e164[:4] == "5411" and tel.e164[4:5] in "23"
+
+
 def para_whatsapp(lead, cc: str = "54") -> Telefono:
     """El mejor número al que escribirle a este lead, o SIN_TELEFONO.
 
@@ -215,4 +229,6 @@ def para_whatsapp(lead, cc: str = "54") -> Telefono:
     de_maps = normalizar(getattr(lead, "telefono", None), cc)
     if de_maps.tipo in ("movil", "internacional"):
         return de_maps
+    if _celular_sin_15(de_maps):
+        return Telefono(como_celular(de_maps, cc).e164, "movil_probable")
     return de_maps or del_sitio

@@ -427,6 +427,19 @@ class TestTelefono(unittest.TestCase):
         self.assertEqual("541135550100", normalizar("01135550100").e164)
         self.assertEqual("5492214219413", normalizar("+54 9 221 421 9413").e164)
 
+    def test_un_011_en_rango_de_celular_se_abre_con_el_9(self):
+        """Maps tenía `011 3555-0100`; el negocio publica wa.me/5491135550100."""
+        for crudo, esperado in (("011 3555-0100", "5491135550100"), ("011 2345-6789", "5491123456789")):
+            with self.subTest(crudo=crudo):
+                numero = para_whatsapp(Lead(nombre="X", telefono=crudo))
+                self.assertEqual(esperado, numero.e164)
+                self.assertEqual("movil_probable", numero.tipo)
+                self.assertFalse(numero.verificado)
+        # Los fijos de verdad del AMBA (4xxx, 5xxx, 6xxx) y del interior no se tocan.
+        for crudo in ("011 4321-0000", "011 5555-0000", "0221 421-9413"):
+            with self.subTest(crudo=crudo):
+                self.assertEqual("fijo", para_whatsapp(Lead(nombre="X", telefono=crudo)).tipo)
+
     def test_variante_celular_solo_de_un_fijo_sin_verificar(self):
         from prospector.telefono import como_celular
         self.assertEqual("5491135550100", como_celular(normalizar("01135550100")).e164)

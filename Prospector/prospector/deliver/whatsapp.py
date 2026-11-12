@@ -193,7 +193,9 @@ def cola_pendiente(leads: list[Lead], cfg: Settings = settings,
 
     def numero_de(lead: Lead) -> Telefono:
         numero = para_whatsapp(lead, cfg.whatsapp.country_code)
-        return como_celular(numero, cfg.whatsapp.country_code) if reintentar_celular else numero
+        if not reintentar_celular or numero.tipo == "movil_probable":
+            return numero
+        return como_celular(numero, cfg.whatsapp.country_code)
 
     estado = "sin_whatsapp" if reintentar_celular else "listo_whatsapp"
     listos = [
