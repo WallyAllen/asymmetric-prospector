@@ -42,6 +42,7 @@ _MOVIL_NACIONAL = {"54": "9"}
 # WhatsApp con 7 a 13 dígitos: sin característica ("4239-3700" → 54 4239 3700,
 # el número de otro) o con la altura de la dirección pegada adelante.
 _LARGO_NACIONAL = {"54": 10}
+_NO_GEOGRAFICOS = {"54": ("800", "810", "600", "610")}
 
 # Un E.164 sin el "+" tiene entre 8 y 15 dígitos.
 _LARGO_MIN, _LARGO_MAX = 8, 15
@@ -131,6 +132,10 @@ def normalizar(crudo: str | None, cc: str = "54") -> Telefono:
 
     largo = _LARGO_NACIONAL.get(cc)
     if largo and len(nacional) != largo:
+        return SIN_TELEFONO
+    # 0800, 0810, 0600, 0610: líneas no geográficas, no tienen WhatsApp. Con
+    # el 9 del reintento, el 12/11/2026 un 0810 se abrió como +54 9 810…
+    if cc in _NO_GEOGRAFICOS and nacional.startswith(_NO_GEOGRAFICOS[cc]):
         return SIN_TELEFONO
 
     # Sin 15 y sin prefijo internacional: es una línea fija. NO se le pone el

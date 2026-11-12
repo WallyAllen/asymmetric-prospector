@@ -420,7 +420,8 @@ class TestTelefono(unittest.TestCase):
 
     def test_un_numero_argentino_tiene_diez_digitos_nacionales(self):
         """Sin área, o con dígitos de la dirección pegados, es el número de otro."""
-        for basura in ("42393700", "122253784", "4201150646564", "102304430012", "+5442393700"):
+        for basura in ("42393700", "122253784", "4201150646564", "102304430012", "+5442393700",
+                       "0810 333 0000", "0800 222 0000"):
             with self.subTest(basura=basura):
                 self.assertFalse(normalizar(basura))
         self.assertEqual("541135550100", normalizar("01135550100").e164)
