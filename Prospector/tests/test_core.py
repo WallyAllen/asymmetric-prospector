@@ -476,9 +476,16 @@ class TestTelefono(unittest.TestCase):
         inmo_chica = listo("Inmo chica", "inmobiliarias Ciudad Ficticia", "0004", 4.2, 12)
         inmo_fuerte = listo("Inmo fuerte", "inmobiliarias Ciudad Ficticia", "0005", 4.9, 150)
         concesionaria = listo("Autos", "concesionaria autos usados Ciudad Ficticia", "0006")
-        cola = cola_whatsapp([agencia, fumigacion, taller, inmo_chica, concesionaria, inmo_fuerte],
+        otra_concesionaria = listo("Autos 2", "concesionaria Ciudad Ficticia", "0007", 4.9, 300)
+        loteo = listo("Lotes", "loteo barrio cerrado Ciudad Ficticia", "0008")
+        rezagada = listo("Inmo 46", "inmobiliarias Ciudad Ficticia", "0009")
+        rezagada.audit.score = 46
+        cola = cola_whatsapp([agencia, fumigacion, taller, inmo_chica, concesionaria, inmo_fuerte,
+                              otra_concesionaria, loteo, rezagada],
                              permitir_no_verificados=True)
-        self.assertEqual(["Autos", "Inmo fuerte", "Inmo chica", "Taller", "Plagas", "Agencia"],
+        # Los tres mejores rubros se alternan; el score sigue mandando por encima.
+        self.assertEqual(["Autos 2", "Lotes", "Inmo fuerte", "Autos", "Inmo chica",
+                          "Taller", "Plagas", "Agencia", "Inmo 46"],
                          [l.nombre for l in cola])
 
     def test_cola_whatsapp_no_reabre_chats_ya_escritos(self):

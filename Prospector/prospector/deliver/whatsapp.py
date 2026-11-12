@@ -14,6 +14,7 @@ ni canal, ni registro. Resultado: 56 mensajes mandados sin ningún rastro y un
 from __future__ import annotations
 
 import unicodedata
+from itertools import groupby, zip_longest
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -106,14 +107,16 @@ def _ya_escritos(leads: list[Lead], cfg: Settings) -> tuple[set[str], set[str]]:
 # con 21 respuestas registradas esa cuenta todavía no dice nada.
 # Se recorre en orden y gana la primera clave contenida en el nicho, así que lo
 # específico va antes ("construccion de piletas" antes que "pileta").
+# Cada fila es un rubro; las tres primeras son las que se intercalan.
 # ponytail: una tupla alcanza; si el peso se calibra con respuestas, va a config
 _ATRACTIVO_NICHO: tuple[tuple[tuple[str, ...], int], ...] = (
     # Ticket alto y cada consulta es una venta grande.
-    (("desarrolladora", "emprendimiento", "loteo", "lotes", "barrio cerrado",
-      "concesionaria"), 4),
-    # Donde cerramos, con molde hecho, o donde la web trae reservas directas.
-    (("inmobiliari", "propiedades", "tasacion", "martillero", "corredor",
-      "alquiler temporario", "construccion de piletas", "constructora",
+    (("concesionaria",), 4),
+    (("desarrolladora", "emprendimiento", "loteo", "lotes", "barrio cerrado"), 4),
+    # Donde cerramos (Monte), con molde hecho.
+    (("inmobiliari", "propiedades", "tasacion", "martillero", "corredor"), 3),
+    # La web trae reservas u obras directas.
+    (("alquiler temporario", "construccion de piletas", "constructora",
       "arquitectura"), 3),
     # Profesionales y oficios con ticket medio; la mayoría tiene molde.
     (("abogad", "juridic", "odontolog", "dentist", "kinesiolog", "fisioter",
@@ -126,15 +129,36 @@ _ATRACTIVO_NICHO: tuple[tuple[tuple[str, ...], int], ...] = (
     # Venden webs: somos su competencia, no su proveedor.
     (("marketing", "agencia", "diseno web"), -1),
 )
+# Sin intercalar, la tanda de 50 del 12/11/2026 salía con 47 concesionarias
+# seguidas: un solo rubro sin respuestas todavía, y 47 mensajes casi iguales,
+# que es lo que mira el filtro de spam de WhatsApp.
+_INTERCALADOS = 3
+
+
+def _rubro(nicho: str | None) -> int | None:
+    """Fila de `_ATRACTIVO_NICHO` que corresponde al nicho, o None."""
+    texto = unicodedata.normalize("NFKD", nicho or "").encode("ascii", "ignore").decode().lower()
+    for i, (claves, _) in enumerate(_ATRACTIVO_NICHO):
+        if any(clave in texto for clave in claves):
+            return i
+    return None
 
 
 def atractivo_nicho(nicho: str | None) -> int:
     """Peso del rubro para desempatar la cola; 1 si no se reconoce."""
-    texto = unicodedata.normalize("NFKD", nicho or "").encode("ascii", "ignore").decode().lower()
-    for claves, peso in _ATRACTIVO_NICHO:
-        if any(clave in texto for clave in claves):
-            return peso
-    return 1
+    i = _rubro(nicho)
+    return 1 if i is None else _ATRACTIVO_NICHO[i][1]
+
+
+def _intercalar(bloque: list[Lead]) -> list[Lead]:
+    """Alterna los tres mejores rubros, cada uno en su orden; el resto, después."""
+    filas: list[list[Lead]] = [[] for _ in range(_INTERCALADOS)]
+    resto: list[Lead] = []
+    for lead in bloque:
+        i = _rubro(lead.nicho)
+        (filas[i] if i is not None and i < _INTERCALADOS else resto).append(lead)
+    alternados = [lead for vuelta in zip_longest(*filas) for lead in vuelta if lead]
+    return alternados + resto
 
 
 def _ficha_fuerte(lead: Lead) -> bool:
@@ -176,7 +200,11 @@ def cola_pendiente(leads: list[Lead], cfg: Settings = settings,
         not _ficha_fuerte(l),
         -(l.resenas or 0),
     ))
-    return listos
+    # Se intercala dentro de cada score: un 46 no pasa adelante de un 100.
+    def nivel(l: Lead) -> tuple[int, int]:
+        return (para_whatsapp(l, cfg.whatsapp.country_code).confianza,
+                l.audit.score if l.audit else 0)
+    return [lead for _, bloque in groupby(listos, key=nivel) for lead in _intercalar(list(bloque))]
 
 
 def cuota(cfg: Settings = settings) -> Quota:
