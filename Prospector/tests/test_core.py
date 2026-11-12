@@ -504,6 +504,19 @@ class TestTelefono(unittest.TestCase):
                           "Taller", "Plagas", "Agencia", "Inmo 46"],
                          [l.nombre for l in cola])
 
+    def test_reintentar_celular_trae_solo_fijos_rechazados(self):
+        """Un fijo que WhatsApp rechazó puede ser un celular cargado sin el 15."""
+        rechazado = Lead(nombre="Fijo rechazado", estado="sin_whatsapp", telefono="011 3555-0100",
+                         email_draft=EmailDraft(cuerpo="Hola"))
+        celular_rechazado = Lead(nombre="Celular rechazado", estado="sin_whatsapp",
+                                 telefono="0221 15-421-9413", email_draft=EmailDraft(cuerpo="Hola"))
+        pendiente = Lead(nombre="Pendiente", estado="listo_whatsapp", telefono="0221 421-9413",
+                         email_draft=EmailDraft(cuerpo="Hola"))
+        leads = [rechazado, celular_rechazado, pendiente]
+        self.assertEqual(["Pendiente"], [l.nombre for l in cola_whatsapp(leads, permitir_no_verificados=True)])
+        self.assertEqual(["Fijo rechazado"],
+                         [l.nombre for l in cola_whatsapp(leads, reintentar_celular=True)])
+
     def test_cola_whatsapp_no_reabre_chats_ya_escritos(self):
         """El registro manda aunque una fusión haya devuelto el lead a la cola."""
         import json

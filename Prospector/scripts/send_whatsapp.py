@@ -34,6 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from prospector.config import COMPOSED_FILE, settings  # noqa: E402
 from prospector.deliver import cola_whatsapp, cuota_whatsapp, registrar_whatsapp  # noqa: E402
+from prospector.deliver.whatsapp import SIN_WHATSAPP_NI_CELULAR  # noqa: E402
 from prospector.telefono import como_celular, para_whatsapp  # noqa: E402
 from prospector.storage import load_leads, to_absolute, upsert  # noqa: E402
 from prospector.utils import coincide_nicho  # noqa: E402
@@ -60,6 +61,8 @@ def main() -> int:
     parser.add_argument("--solo", metavar="TELEFONOS",
                         help="teléfonos de Maps separados por coma para limitar la tanda")
     parser.add_argument("--limite", type=int, help="tope para esta tanda, además del diario")
+    parser.add_argument("--reintentar-celular", action="store_true",
+                        help="los 'sin WhatsApp' cuyo fijo puede ser un celular sin 15: se abren con el 9")
     parser.add_argument("--nicho", help="filtrar por parte de la búsqueda, sin distinguir tildes ni mayúsculas")
     args = parser.parse_args()
 
@@ -69,7 +72,8 @@ def main() -> int:
     print("=" * 62)
 
     leads = load_leads(COMPOSED_FILE)
-    cola = cola_whatsapp(leads, cfg, permitir_no_verificados=args.probar_no_verificados)
+    cola = cola_whatsapp(leads, cfg, permitir_no_verificados=args.probar_no_verificados,
+                         reintentar_celular=args.reintentar_celular)
     cola = [lead for lead in cola if coincide_nicho(lead.nicho, args.nicho)]
     if args.solo:
         elegidos = {telefono.strip() for telefono in args.solo.split(",") if telefono.strip()}
@@ -110,6 +114,9 @@ def main() -> int:
 
     for i, lead in enumerate(tanda, 1):
         numero = para_whatsapp(lead, cfg.whatsapp.country_code)
+        probo_celular = args.reintentar_celular
+        if probo_celular:
+            numero = como_celular(numero, cfg.whatsapp.country_code)
         if not numero:
             print(f"[{i}/{len(tanda)}] {lead.etiqueta}: sin número usable "
                   f"({lead.telefono!r}), lo salteo.")
@@ -120,7 +127,9 @@ def main() -> int:
         print(f"          score {lead.audit.score if lead.audit else '?'}/100 · "
               f"{len(borrador.cuerpo.split())} palabras")
         print(f"          +{numero.e164} · {numero.etiqueta}")
-        if numero.tipo == "fijo":
+        if probo_celular:
+            print("          ⚠ el fijo no tenía WhatsApp: mandalo SOLO si el chat es del negocio")
+        elif numero.tipo == "fijo":
             print("          ⚠ si no tiene WhatsApp Business, el chat no va a existir: no fuerces el envío")
 
         imagen_lista = False
@@ -143,20 +152,24 @@ def main() -> int:
         # `upsert` y no `save_leads(leads)`: la tanda puede durar una hora, y
         # guardar la foto que se cargó al empezar pisaba lo que otro proceso
         # hubiera escrito mientras tanto.
-        if resultado == "x" and (celular := como_celular(numero, cfg.whatsapp.country_code)):
+        if resultado == "x" and not probo_celular and (
+                celular := como_celular(numero, cfg.whatsapp.country_code)):
             # Maps guarda muchos celulares sin el 15: el mismo número con 9 puede
             # ser el WhatsApp del negocio. O el de un desconocido, si era un fijo.
             print(f"          ↻ probando como celular: +{celular.e164}")
             print("          ⚠ mandalo SOLO si el chat es del negocio (nombre o perfil de empresa)")
             webbrowser.open(f"https://wa.me/{celular.e164}?text={urllib.parse.quote(borrador.cuerpo)}")
             resultado = input("          ¿Enviado? (ENTER sí / 'n' no / 'x' tampoco): ").strip().lower()
-            if resultado == "":
-                # Comprobado a mano: la próxima vez sale directo como verificado.
-                lead.whatsapp_verificado = f"https://wa.me/{celular.e164}"
-                lead.whatsapp_fuente = "celular sin 15 en Maps, comprobado en el chat"
+            numero, probo_celular = celular, True
+        if resultado == "" and probo_celular:
+            # Comprobado a mano: la próxima vez sale directo como verificado.
+            lead.whatsapp_verificado = f"https://wa.me/{numero.e164}"
+            lead.whatsapp_fuente = "celular sin 15 en Maps, comprobado en el chat"
         if resultado == "x":
             lead.estado = "sin_whatsapp"
-            lead.motivo_descarte = "Número sin acceso a WhatsApp, comprobado manualmente"
+            # Con el celular también probado no vuelve a --reintentar-celular.
+            lead.motivo_descarte = (SIN_WHATSAPP_NI_CELULAR if probo_celular
+                                    else "Número sin acceso a WhatsApp, comprobado manualmente")
             upsert(COMPOSED_FILE, [lead])
             print("          ↷ registrado sin WhatsApp; sale de la cola")
         elif resultado == "":

@@ -23,7 +23,7 @@ from ..logging_setup import get_logger
 from . import traza_borrador
 from ..models import Lead
 from ..storage import load_suppression, read_json, write_json
-from ..telefono import normalizar, para_whatsapp
+from ..telefono import Telefono, como_celular, normalizar, para_whatsapp
 from ..utils import slugify
 from .quota import Quota
 
@@ -167,9 +167,17 @@ def _ficha_fuerte(lead: Lead) -> bool:
     return (lead.rating or 0) >= 4.8 and (lead.resenas or 0) >= 100
 
 
+SIN_WHATSAPP_NI_CELULAR = "Sin WhatsApp como fijo ni como celular, comprobado manualmente"
+
+
 def cola_pendiente(leads: list[Lead], cfg: Settings = settings,
-                   permitir_no_verificados: bool = False) -> list[Lead]:
+                   permitir_no_verificados: bool = False,
+                   reintentar_celular: bool = False) -> list[Lead]:
     """Leads listos para escribir por WhatsApp, ordenados por oportunidad.
+
+    Con `reintentar_celular` la cola es otra: los `sin_whatsapp` cuyo fijo
+    rechazado puede ser un celular cargado en Maps sin el 15 (114 de 124 el
+    12/11/2026). Los que ya fallaron también como celular no vuelven.
 
     Aplica la lista de supresión, que este canal ignoraba por completo: quien
     pidió que no le escriban lo pidió para todos los canales, no solo para el
@@ -183,14 +191,20 @@ def cola_pendiente(leads: list[Lead], cfg: Settings = settings,
         candidatos |= {c.lower() for c in lead.emails}
         return bool(candidatos & suprimidos)
 
+    def numero_de(lead: Lead) -> Telefono:
+        numero = para_whatsapp(lead, cfg.whatsapp.country_code)
+        return como_celular(numero, cfg.whatsapp.country_code) if reintentar_celular else numero
+
+    estado = "sin_whatsapp" if reintentar_celular else "listo_whatsapp"
     listos = [
         lead for lead in leads
-        if lead.estado == "listo_whatsapp" and lead.email_draft
+        if lead.estado == estado and lead.email_draft
+        and SIN_WHATSAPP_NI_CELULAR not in (lead.motivo_descarte or "")
         and not esta_suprimido(lead)
         and lead.id not in ids_enviados
-        and (numero := para_whatsapp(lead, cfg.whatsapp.country_code))
+        and (numero := numero_de(lead))
         and numero.e164 not in numeros_enviados
-        and (permitir_no_verificados or numero.verificado)
+        and (permitir_no_verificados or reintentar_celular or numero.verificado)
     ]
     # Los números no verificados solo entran si el operador los pide expresamente.
     listos.sort(key=lambda l: (
