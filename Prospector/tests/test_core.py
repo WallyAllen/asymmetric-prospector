@@ -518,6 +518,29 @@ class TestTelefono(unittest.TestCase):
                           "Taller", "Plagas", "Agencia", "Inmo 46"],
                          [l.nombre for l in cola])
 
+    def test_barrio_terminado_baja_al_fondo_de_los_loteos(self):
+        """'loteo barrio cerrado' trae barrios habitados: el teléfono es la guardia."""
+        from prospector.models import Metrics
+
+        def listo(nombre, sufijo):
+            lead = Lead(nombre=nombre, nicho="loteo barrio cerrado Ciudad Ficticia",
+                        estado="listo_whatsapp", telefono=f"0221 421-{sufijo}",
+                        email_draft=EmailDraft(cuerpo="Hola"))
+            lead.audit = Audit(score=100, veredicto="sin_web", metrics=Metrics())
+            return lead
+
+        barrio = listo("Barrio Cerrado Los Ejemplos", "0001")
+        country = listo("Country Club Ficticio", "0002")
+        loteo = listo("Loteo El Ejemplo, barrio cerrado", "0003")
+        abierto = listo("Barrio abierto Ficticio", "0004")
+        plagas = Lead(nombre="Plagas", nicho="fumigacion Ciudad Ficticia", estado="listo_whatsapp",
+                      telefono="0221 421-0005", email_draft=EmailDraft(cuerpo="Hola"))
+        plagas.audit = Audit(score=100, veredicto="sin_web", metrics=Metrics())
+        cola = cola_whatsapp([barrio, country, loteo, abierto, plagas], permitir_no_verificados=True)
+        nombres = [l.nombre for l in cola]
+        self.assertEqual(["Loteo El Ejemplo, barrio cerrado", "Barrio abierto Ficticio"], nombres[:2])
+        self.assertEqual({"Barrio Cerrado Los Ejemplos", "Country Club Ficticio", "Plagas"}, set(nombres[2:]))
+
     def test_reintentar_celular_trae_solo_fijos_rechazados(self):
         """Un fijo que WhatsApp rechazó puede ser un celular cargado sin el 15."""
         rechazado = Lead(nombre="Fijo rechazado", estado="sin_whatsapp", telefono="011 3555-0100",
@@ -527,9 +550,16 @@ class TestTelefono(unittest.TestCase):
         pendiente = Lead(nombre="Pendiente", estado="listo_whatsapp", telefono="0221 421-9413",
                          email_draft=EmailDraft(cuerpo="Hola"))
         leads = [rechazado, celular_rechazado, pendiente]
-        self.assertEqual(["Pendiente"], [l.nombre for l in cola_whatsapp(leads, permitir_no_verificados=True)])
-        self.assertEqual(["Fijo rechazado"],
-                         [l.nombre for l in cola_whatsapp(leads, reintentar_celular=True)])
+        import tempfile
+        from unittest import mock
+        from prospector.deliver import whatsapp as entrega
+        with tempfile.TemporaryDirectory() as tmp:
+            # Registro vacío: el real puede tener ese número ya escrito.
+            with mock.patch.object(entrega, "WHATSAPP_SENT_FILE", Path(tmp) / "registro.json"):
+                normal = cola_whatsapp(leads, permitir_no_verificados=True)
+                reintento = cola_whatsapp(leads, reintentar_celular=True)
+        self.assertEqual(["Pendiente"], [l.nombre for l in normal])
+        self.assertEqual(["Fijo rechazado"], [l.nombre for l in reintento])
 
     def test_cola_whatsapp_no_reabre_chats_ya_escritos(self):
         """El registro manda aunque una fusión haya devuelto el lead a la cola."""

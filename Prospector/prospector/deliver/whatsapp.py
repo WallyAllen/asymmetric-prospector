@@ -13,6 +13,7 @@ ni canal, ni registro. Resultado: 56 mensajes mandados sin ningún rastro y un
 """
 from __future__ import annotations
 
+import re
 import unicodedata
 from itertools import groupby, zip_longest
 from datetime import datetime, timezone
@@ -150,12 +151,37 @@ def atractivo_nicho(nicho: str | None) -> int:
     return 1 if i is None else _ATRACTIVO_NICHO[i][1]
 
 
+_BARRIO_TERMINADO = re.compile(
+    r"\b(barrio (cerrado|privado)|country|club de campo|marina)\b|park\b")
+_EN_VENTA = re.compile(r"\b(loteo|lotes?|desarrollos?|venta|preventa)\b")
+
+
+def _barrio_terminado(lead: Lead) -> bool:
+    """Un barrio ya habitado, no un loteo que vende: el teléfono es la guardia.
+
+    La búsqueda "loteo barrio cerrado" trae sobre todo barrios hechos. En la
+    tanda del 12/11/2026, 7 de 8 barrios cerrados ya habitados dieron
+    "sin WhatsApp" como fijo y como celular: son la
+    administración, no quien compra una web. Se bajan al peso 0 hasta que el
+    minado distinga un loteo en venta. Los "barrio abierto" quedan arriba:
+    en Cañuelas casi todos son loteos todavía en venta.
+    """
+    if _rubro(lead.nicho) != 1:   # solo loteos y desarrolladoras: "Marina Automotores" vende autos
+        return False
+    nombre = unicodedata.normalize("NFKD", lead.nombre or "").encode("ascii", "ignore").decode().lower()
+    return bool(_BARRIO_TERMINADO.search(nombre)) and not _EN_VENTA.search(nombre)
+
+
+def atractivo_lead(lead: Lead) -> int:
+    return 0 if _barrio_terminado(lead) else atractivo_nicho(lead.nicho)
+
+
 def _intercalar(bloque: list[Lead]) -> list[Lead]:
     """Alterna los tres mejores rubros, cada uno en su orden; el resto, después."""
     filas: list[list[Lead]] = [[] for _ in range(_INTERCALADOS)]
     resto: list[Lead] = []
     for lead in bloque:
-        i = _rubro(lead.nicho)
+        i = None if _barrio_terminado(lead) else _rubro(lead.nicho)
         (filas[i] if i is not None and i < _INTERCALADOS else resto).append(lead)
     alternados = [lead for vuelta in zip_longest(*filas) for lead in vuelta if lead]
     return alternados + resto
@@ -212,7 +238,7 @@ def cola_pendiente(leads: list[Lead], cfg: Settings = settings,
     listos.sort(key=lambda l: (
         -para_whatsapp(l, cfg.whatsapp.country_code).confianza,
         -(l.audit.score if l.audit else 0),
-        -atractivo_nicho(l.nicho),
+        -atractivo_lead(l),
         not _ficha_fuerte(l),
         -(l.resenas or 0),
     ))
