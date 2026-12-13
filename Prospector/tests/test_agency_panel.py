@@ -523,3 +523,120 @@ def test_test_connection_ok_and_error():
     assert err["ok"] is False
     assert err["count"] == 0
     assert err["error"]
+
+
+def test_panel_api_request_get_post_patch_and_headers():
+    cfg = AgencyPanelConfig(
+        url="https://panel.ejemplo.com/api/panel/opportunities",
+        token="tok_demo",
+        cf_access_client_id="cf_id_demo",
+        cf_access_client_secret="cf_sec_demo",
+        user_id="simon",
+        timeout_s=4.0,
+    )
+    calls: list[dict[str, object]] = []
+
+    def fake_opener(req, timeout=None):
+        calls.append({
+            "url": req.full_url,
+            "method": req.get_method(),
+            "headers": {k.lower(): v for k, v in req.header_items()},
+            "body": json.loads(req.data.decode("utf-8")) if req.data else None,
+            "timeout": timeout,
+        })
+        if req.get_method() == "POST":
+            return _FakeHTTPResponse(201, '{"ok": true, "created": true}')
+        return _FakeHTTPResponse(200, '{"ok": true, "items": [1]}')
+
+    st_get, data_get = agency_panel.panel_api_request(
+        "GET",
+        "opportunities",
+        params={"status": "qualified", "rubro": "", "empty": None, "flag": True, "zero": 0},
+        config=cfg,
+        opener=fake_opener,
+    )
+    assert st_get == 200
+    assert data_get["ok"] is True
+    assert calls[0]["method"] == "GET"
+    assert calls[0]["url"] == "https://panel.ejemplo.com/api/panel/opportunities?status=qualified&flag=true&zero=0"
+    h0 = calls[0]["headers"]
+    assert h0["x-panel-user-id"] == "simon"
+    assert h0["user-agent"] == "Prospector-AgencySync/1.0"
+    assert h0["cf-access-client-id"] == "cf_id_demo"
+    assert h0["cf-access-client-secret"] == "cf_sec_demo"
+    assert h0["authorization"] == "Bearer tok_demo"
+    assert "content-type" not in h0
+
+    st_post, data_post = agency_panel.panel_api_request(
+        "POST",
+        "/bookings",
+        body={"ownerId": "simon", "startUtc": "2026-12-15T14:00:00Z"},
+        config=cfg,
+        opener=fake_opener,
+    )
+    assert st_post == 201
+    assert data_post["created"] is True
+    assert calls[1]["method"] == "POST"
+    assert calls[1]["url"] == "https://panel.ejemplo.com/api/panel/bookings"
+    assert calls[1]["headers"]["content-type"] == "application/json; charset=utf-8"
+    assert calls[1]["body"] == {"ownerId": "simon", "startUtc": "2026-12-15T14:00:00Z"}
+
+    st_patch, _ = agency_panel.panel_api_request(
+        "PATCH",
+        "opportunities",
+        body={"id": "opp-1", "status": "quoted"},
+        config=cfg,
+        opener=fake_opener,
+    )
+    assert st_patch == 200
+    assert calls[2]["method"] == "PATCH"
+    assert calls[2]["url"] == "https://panel.ejemplo.com/api/panel/opportunities"
+    assert calls[2]["body"] == {"id": "opp-1", "status": "quoted"}
+
+
+def test_panel_api_request_http_error_offline_and_unconfigured():
+    opener = mock.Mock()
+    st_off, data_off = agency_panel.panel_api_request(
+        "GET",
+        "opportunities",
+        config=AgencyPanelConfig(url=""),
+        opener=opener,
+    )
+    assert st_off == 503
+    assert data_off == {"ok": False, "offline": True, "error": "Equipo no configurado"}
+    opener.assert_not_called()
+
+    cfg = AgencyPanelConfig(url="https://panel.ejemplo.com")
+
+    def conflict_opener(req, timeout=None):
+        body = json.dumps({"ok": False, "errorCode": "PROSPECT_ALREADY_CLAIMED"}).encode("utf-8")
+        raise urllib.error.HTTPError(req.full_url, 409, "Conflict", hdrs=None, fp=io.BytesIO(body))
+
+    st_409, data_409 = agency_panel.panel_api_request("POST", "opportunities", body={}, config=cfg, opener=conflict_opener)
+    assert st_409 == 409
+    assert data_409["errorCode"] == "PROSPECT_ALREADY_CLAIMED"
+
+    def plain_500_opener(req, timeout=None):
+        raise urllib.error.HTTPError(req.full_url, 500, "Server Error", hdrs=None, fp=io.BytesIO(b"upstream fail"))
+
+    st_500, data_500 = agency_panel.panel_api_request("GET", "metrics", config=cfg, opener=plain_500_opener)
+    assert st_500 == 500
+    assert data_500 == {"ok": False, "error": "upstream fail"}
+
+    def down_opener(req, timeout=None):
+        raise urllib.error.URLError("network down")
+
+    st_net, data_net = agency_panel.panel_api_request("GET", "bookings", config=cfg, opener=down_opener)
+    assert st_net == 503
+    assert data_net["ok"] is False
+    assert data_net["offline"] is True
+    assert "network down" in data_net["error"]
+
+    st_bad_json, data_bad_json = agency_panel.panel_api_request(
+        "GET",
+        "bookings",
+        config=cfg,
+        opener=lambda req, timeout=None: _FakeHTTPResponse(200, "{not-json"),
+    )
+    assert st_bad_json == 503
+    assert data_bad_json["offline"] is True

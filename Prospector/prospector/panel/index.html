@@ -2,301 +2,1534 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Prospector</title>
+<title>Prospector · Panel operativo</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   :root {
-    --fondo: #f4f2ee; --panel: #fbfaf8; --tarjeta: #fff; --texto: #1f2421; --suave: #6b716d;
-    --linea: #e6e2da; --marca: #2f5d50; --marca-hover: #264d42; --marca-suave: #e3eeea;
-    --ok: #2e7d4f; --ok-suave: #e2f3e8; --aviso: #9a6a12; --aviso-suave: #fbf0d9;
-    --no: #a1503a; --no-suave: #f7e6e0; --radio: 18px;
+    --tp-slate: #23343a;
+    --tp-slate-deep: #18262b;
+    --tp-ink: #1e2d32;
+    --tp-muted: #58635f;
+    --tp-canvas: #f4f0e7;
+    --tp-surface: #ffffff;
+    --tp-surface-soft: #fbf8f1;
+    --tp-line: #dfd8cb;
+    --tp-line-strong: #c2b8a7;
+    --tp-copper: #91472e;
+    --tp-copper-hover: #7a3923;
+    --tp-copper-soft: #d89977;
+    --tp-copper-bg: #f6ebe5;
+    --tp-green: #2c5e47;
+    --tp-green-bg: #e7f0ea;
+    --tp-warn: #6f5023;
+    --tp-warn-bg: #f4ebd8;
+    --tp-danger: #8c3734;
+    --tp-danger-bg: #f6e6e5;
+    --tp-blue: #2f5578;
+    --tp-blue-bg: #e9eff6;
+    --tp-font-serif: Georgia, "Times New Roman", serif;
+    --tp-font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    --tp-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --tp-radius: 16px;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --fondo: #141816; --panel: #191d1b; --tarjeta: #1f2421; --texto: #eceeec; --suave: #9aa29d;
-      --linea: #2d3330; --marca: #6fb39c; --marca-hover: #85c4ae; --marca-suave: #22332d;
-      --ok: #7fcf9c; --ok-suave: #1f3428; --aviso: #e3b664; --aviso-suave: #3a301b;
-      --no: #e59a82; --no-suave: #3a2620;
-    }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { min-height: 100%; }
+  body {
+    margin: 0;
+    background: var(--tp-canvas);
+    color: var(--tp-ink);
+    font: 15px/1.55 var(--tp-font-sans);
+    overflow-wrap: anywhere;
   }
-  * { box-sizing: border-box; }
-  html, body { height: 100%; }
-  body { margin: 0; font: 15px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; background: var(--fondo); color: var(--texto); display: flex; }
   button, input, select, textarea { font: inherit; color: inherit; }
-  svg { width: 20px; height: 20px; flex: none; }
+  button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:disabled { opacity: 0.55; cursor: wait; }
+  a { color: var(--tp-copper); text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--tp-copper); outline-offset: 2px; }
+  svg.ico { width: 18px; height: 18px; flex: none; display: inline-block; }
 
-  /* Barra lateral */
-  nav { width: 232px; background: var(--panel); border-right: 1px solid var(--linea); padding: 22px 14px; display: flex; flex-direction: column; gap: 4px; flex: none; }
-  .marca { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 17px; padding: 0 10px 18px; }
-  .marca .logo { width: 34px; height: 34px; border-radius: 11px; background: var(--marca); display: grid; place-items: center; color: #fff; }
-  nav button.ir { display: flex; align-items: center; gap: 12px; border: 0; background: none; padding: 11px 12px; border-radius: 12px; cursor: pointer; text-align: left; color: var(--suave); }
-  nav button.ir:hover { background: var(--marca-suave); color: var(--texto); }
-  nav button.ir.activo { background: var(--marca-suave); color: var(--marca); font-weight: 600; }
-  nav .contador { margin-left: auto; background: var(--marca); color: #fff; border-radius: 999px; font-size: 12px; padding: 1px 8px; }
-  .relojes { display: flex; flex-direction: column; gap: 8px; }
-  .reloj { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; }
-  .reloj .punto, .estado-equipo .punto { width: 9px; height: 9px; border-radius: 50%; background: var(--no); flex: none; }
-  .reloj .punto.ok, .estado-equipo .punto.ok { background: var(--ok); }
-  .estado-equipo .punto.aviso { background: var(--aviso); }
-  .estado-equipo { margin-top: auto; margin-bottom: 10px; display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--linea); background: var(--tarjeta); cursor: pointer; text-align: left; font-size: 13px; color: var(--suave); }
-  .estado-equipo:hover { border-color: var(--marca); color: var(--texto); }
-  .reloj b { font-weight: 600; margin-left: auto; font-variant-numeric: tabular-nums; }
-  .reloj small { color: var(--suave); }
+  /* ───── App Shell & Sidebar ───── */
+  .tp-shell {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 270px minmax(0, 1fr);
+  }
+  .tp-sidebar {
+    background: var(--tp-slate);
+    color: #f4f0e7;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    padding: 22px 16px 18px;
+    overflow-y: auto;
+    z-index: 40;
+  }
+  .tp-brand {
+    padding: 0 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .tp-brand-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .tp-brand-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font: 400 1.3rem/1.1 var(--tp-font-serif);
+    color: #ffffff;
+    letter-spacing: -0.01em;
+  }
+  .tp-brand-mark {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: var(--tp-copper);
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+  .tp-brand-sub {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #b7c6c9;
+  }
+  .tp-sidebar-close {
+    display: none;
+    border: 1px solid rgb(244 240 231 / 0.22);
+    background: transparent;
+    color: #f4f0e7;
+    border-radius: 8px;
+    width: 34px;
+    height: 34px;
+    place-items: center;
+  }
+  .tp-welcome {
+    padding: 18px 8px 16px;
+    border-bottom: 1px solid rgb(244 240 231 / 0.12);
+    margin-bottom: 12px;
+  }
+  .tp-eyebrow {
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--tp-muted);
+  }
+  .tp-welcome .tp-eyebrow { color: var(--tp-copper-soft); }
+  .tp-welcome p {
+    margin: 5px 0 2px;
+    font: 400 1.5rem/1.15 var(--tp-font-serif);
+    letter-spacing: -0.02em;
+    color: #ffffff;
+  }
+  .tp-welcome small { font-size: 0.78rem; color: #c7d4d6; }
 
-  main { flex: 1; overflow: auto; }
-  .vista { max-width: 1060px; margin: 0 auto; padding: 34px 36px 60px; }
-  .vista[hidden] { display: none; }
-  h1 { font-size: 26px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.01em; }
-  .bajada { color: var(--suave); margin: 0 0 26px; }
-  h2 { font-size: 17px; font-weight: 600; margin: 34px 0 12px; }
+  .tp-nav-group { margin-bottom: 14px; }
+  .tp-nav-label {
+    padding: 4px 10px 6px;
+    font-size: 0.67rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #9cb0b4;
+  }
+  .tp-nav { display: grid; gap: 3px; }
+  .tp-nav button.ir {
+    border: 0;
+    background: transparent;
+    color: #e4ecec;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 0.88rem;
+    font-weight: 500;
+    transition: background 0.14s ease, color 0.14s ease;
+  }
+  .tp-nav button.ir:hover { background: rgb(255 255 255 / 0.08); }
+  .tp-nav button.ir.activo {
+    background: #ffffff;
+    color: var(--tp-slate);
+    font-weight: 600;
+    box-shadow: 0 4px 14px rgb(12 22 25 / 0.22);
+  }
+  .tp-nav button.ir b.contador {
+    margin-left: auto;
+    font-size: 0.72rem;
+    font-weight: 700;
+    border-radius: 999px;
+    padding: 1px 8px;
+    background: rgb(255 255 255 / 0.16);
+    color: #f4f0e7;
+    font-variant-numeric: tabular-nums;
+  }
+  .tp-nav button.ir.activo b.contador {
+    background: var(--tp-canvas);
+    color: var(--tp-slate);
+  }
 
-  .tarjeta { background: var(--tarjeta); border: 1px solid var(--linea); border-radius: var(--radio); padding: 24px; }
-  .campo { display: flex; flex-direction: column; gap: 7px; }
-  .campo > span { font-weight: 600; font-size: 14px; }
-  .campo small { color: var(--suave); }
-  input[type=text], input[type=url], input[type=password], input[type=search], select, textarea { background: var(--fondo); border: 1px solid var(--linea); border-radius: 12px; padding: 11px 14px; outline: none; width: 100%; }
-  input:focus, select:focus, textarea:focus { border-color: var(--marca); }
-  textarea { resize: vertical; min-height: 200px; line-height: 1.55; }
-  .fila-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+  .tp-sidebar-bottom {
+    margin-top: auto;
+    padding: 14px 4px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border-top: 1px solid rgb(244 240 231 / 0.12);
+  }
+  .estado-equipo {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid rgb(244 240 231 / 0.18);
+    background: rgb(24 38 43 / 0.55);
+    color: #e4ecec;
+    text-align: left;
+    font-size: 0.8rem;
+    width: 100%;
+  }
+  .estado-equipo:hover { background: rgb(255 255 255 / 0.1); }
+  .punto {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #d87a75;
+    flex: none;
+  }
+  .punto.ok { background: #5cc489; }
+  .punto.aviso { background: #e3b664; }
 
-  .paises { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-  .pais { border: 1.5px solid var(--linea); background: var(--tarjeta); border-radius: 16px; padding: 14px 16px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
-  .pais:hover { border-color: var(--marca); }
-  .pais.activo { border-color: var(--marca); background: var(--marca-suave); }
-  .pais b { font-size: 16px; }
-  .pais small { color: var(--suave); }
+  .relojes { display: flex; flex-direction: column; gap: 4px; }
+  .reloj {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+  }
+  .reloj small { color: #c7d4d6; }
+  .reloj b {
+    margin-left: auto;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: #ffffff;
+  }
 
-  .opciones { display: flex; gap: 8px; flex-wrap: wrap; }
-  .opcion { border: 1px solid var(--linea); background: var(--tarjeta); border-radius: 999px; padding: 7px 15px; cursor: pointer; }
-  .opcion.activo { background: var(--marca); border-color: var(--marca); color: #fff; }
+  .tp-overlay { display: none; }
 
-  .boton { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--linea); background: var(--tarjeta); border-radius: 999px; padding: 10px 18px; cursor: pointer; font-weight: 500; white-space: nowrap; }
-  .boton:hover { border-color: var(--marca); }
-  .boton.primario { background: var(--marca); border-color: var(--marca); color: #fff; }
-  .boton.primario:hover { background: var(--marca-hover); }
-  .boton.grande { padding: 13px 26px; font-size: 16px; }
-  .boton.chico { padding: 6px 13px; font-size: 14px; }
-  .boton.peligro { color: var(--no); }
-  .boton:disabled { opacity: .5; cursor: default; }
+  /* ───── Workspace & Topbar ───── */
+  .tp-workspace { min-width: 0; display: flex; flex-direction: column; }
+  .tp-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: 62px;
+    border-bottom: 1px solid var(--tp-line);
+    background: rgb(251 248 241 / 0.92);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0 32px;
+  }
+  .tp-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.84rem;
+    color: var(--tp-muted);
+  }
+  .tp-menu-btn {
+    display: none;
+    border: 1px solid var(--tp-line-strong);
+    background: var(--tp-surface);
+    color: var(--tp-ink);
+    border-radius: 9px;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+  }
+  .tp-divider { color: var(--tp-line-strong); }
+  .tp-topbar-right { display: flex; align-items: center; gap: 12px; }
+  .tp-live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--tp-muted);
+    background: var(--tp-surface);
+    border: 1px solid var(--tp-line);
+    padding: 4px 11px;
+    border-radius: 999px;
+  }
+  .tp-live-pill.is-online {
+    color: var(--tp-green);
+    background: var(--tp-green-bg);
+    border-color: #b7d6c3;
+  }
+  .tp-live-pill.is-warn {
+    color: var(--tp-warn);
+    background: var(--tp-warn-bg);
+    border-color: #dec99e;
+  }
+  .tp-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--tp-slate);
+    color: #ffffff;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
+  /* ───── Main & Headings ───── */
+  .tp-main {
+    width: 100%;
+    max-width: 1380px;
+    margin-inline: auto;
+    padding: 28px 32px 56px;
+  }
+  .tp-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 20px;
+    margin-bottom: 22px;
+    flex-wrap: wrap;
+  }
+  .tp-heading h1 {
+    margin: 5px 0 5px;
+    font: 400 clamp(1.75rem, 2.7vw, 2.35rem)/1.12 var(--tp-font-serif);
+    letter-spacing: -0.02em;
+    color: var(--tp-slate);
+  }
+  .tp-heading p {
+    margin: 0;
+    color: var(--tp-muted);
+    font-size: 0.92rem;
+    max-width: 62ch;
+  }
+  h2.tp-subtitulo {
+    font: 400 1.3rem/1.2 var(--tp-font-serif);
+    color: var(--tp-slate);
+    margin: 30px 0 12px;
+  }
+
+  /* ───── Surfaces, Cards & KPIs ───── */
+  .tarjeta, .tp-surface {
+    background: var(--tp-surface);
+    border: 1px solid var(--tp-line);
+    border-radius: var(--tp-radius);
+    box-shadow: 0 2px 4px rgb(35 52 58 / 0.03), 0 10px 28px rgb(35 52 58 / 0.04);
+  }
+  .tarjeta { padding: 22px 24px; }
+  .tp-section-body { padding: 22px 24px; }
+
+  .tp-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .tp-stat { padding: 18px 20px; }
+  .tp-stat-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--tp-muted);
+  }
+  .tp-stat-label svg { color: var(--tp-copper); }
+  .tp-stat strong {
+    display: block;
+    margin-top: 7px;
+    font: 400 2.05rem/1.05 var(--tp-font-serif);
+    color: var(--tp-slate);
+    font-variant-numeric: tabular-nums;
+  }
+  .tp-stat small { display: block; margin-top: 4px; font-size: 0.78rem; color: var(--tp-muted); }
+
+  /* ───── Buttons ───── */
+  .boton, .tp-btn-primary, .tp-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 16px;
+    border-radius: 10px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    border: 1px solid var(--tp-line-strong);
+    background: var(--tp-surface);
+    color: var(--tp-ink);
+    white-space: nowrap;
+    transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+  }
+  .boton:hover, .tp-btn-secondary:hover {
+    background: var(--tp-surface-soft);
+    border-color: var(--tp-slate);
+    text-decoration: none;
+  }
+  .boton.primario, .tp-btn-primary {
+    background: var(--tp-slate);
+    border-color: var(--tp-slate);
+    color: #ffffff;
+  }
+  .boton.primario:hover, .tp-btn-primary:hover {
+    background: var(--tp-slate-deep);
+    border-color: var(--tp-slate-deep);
+    box-shadow: 0 4px 12px rgb(35 52 58 / 0.18);
+    text-decoration: none;
+  }
+  .boton.cobre {
+    background: var(--tp-copper);
+    border-color: var(--tp-copper);
+    color: #ffffff;
+  }
+  .boton.cobre:hover { background: var(--tp-copper-hover); border-color: var(--tp-copper-hover); }
+  .boton.grande { min-height: 46px; padding: 11px 22px; font-size: 0.94rem; }
+  .boton.chico, .tp-btn-sm { min-height: 34px; padding: 5px 12px; font-size: 0.8rem; border-radius: 8px; }
+  .boton.peligro { color: var(--tp-danger); border-color: #d8a7a5; }
+  .boton.peligro:hover { background: var(--tp-danger-bg); }
+  .tp-btn-icon {
+    min-height: 30px;
+    padding: 4px 10px;
+    font-size: 0.76rem;
+    border-radius: 7px;
+    border: 1px solid var(--tp-line);
+    background: var(--tp-surface-soft);
+    color: var(--tp-ink);
+    font-weight: 600;
+  }
+  .tp-btn-icon:hover { border-color: var(--tp-line-strong); background: #efe9dc; }
   .acciones { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 
-  /* Progreso */
-  .pasos { display: flex; flex-direction: column; gap: 12px; margin: 6px 0 18px; }
-  .paso { display: flex; align-items: center; gap: 12px; color: var(--suave); }
-  .paso .marca-paso { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--linea); display: grid; place-items: center; flex: none; }
-  .paso.hecho { color: var(--texto); }
-  .paso.hecho .marca-paso { background: var(--ok); border-color: var(--ok); color: #fff; }
-  .paso.actual { color: var(--texto); font-weight: 600; }
-  .paso.actual .marca-paso { border-color: var(--marca); border-top-color: transparent; animation: gira 0.9s linear infinite; }
+  /* ───── Forms & Controls ───── */
+  .campo, .tp-field { display: flex; flex-direction: column; gap: 6px; }
+  .campo > span, .tp-field label, .tp-field > span {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--tp-muted);
+  }
+  .campo small { color: var(--tp-muted); font-size: 0.78rem; }
+  input[type=text], input[type=url], input[type=password], input[type=search],
+  input[type=number], input[type=email], input[type=date], select, textarea {
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--tp-line-strong);
+    border-radius: 10px;
+    background: var(--tp-surface-soft);
+    color: var(--tp-ink);
+    outline: none;
+  }
+  .tp-field input, .tp-field select, .tp-field textarea { background: var(--tp-surface); }
+  input:focus, select:focus, textarea:focus { border-color: var(--tp-copper); }
+  textarea { resize: vertical; min-height: 170px; line-height: 1.55; }
+  .tp-field textarea { min-height: 78px; }
+  .fila-campos, .tp-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .tp-field.is-wide { grid-column: 1 / -1; }
+  .tp-check-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 0.86rem;
+    cursor: pointer;
+  }
+  .tp-check-row input { width: 17px; height: 17px; accent-color: var(--tp-slate); }
+
+  /* ───── Notices & Pills ───── */
+  .aviso, .tp-notice {
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-size: 0.88rem;
+    border: 1px solid var(--tp-line);
+    background: var(--tp-surface-soft);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .aviso.ok, .tp-notice-ok { background: var(--tp-green-bg); border-color: #a9cbb6; color: var(--tp-green); }
+  .aviso.no, .tp-notice-warn { background: var(--tp-warn-bg); border-color: #d6bc8b; color: var(--tp-warn); }
+  .aviso.info { background: var(--tp-blue-bg); border-color: #b7cadf; color: var(--tp-blue); }
+  .tp-notice-danger { background: var(--tp-danger-bg); border-color: #d8a7a5; color: var(--tp-danger); }
+
+  .chip {
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+  }
+  .chip.gris { background: var(--tp-canvas); color: var(--tp-ink); border: 1px solid var(--tp-line); }
+  .chip.ok { background: var(--tp-green-bg); color: var(--tp-green); }
+  .chip.no { background: var(--tp-danger-bg); color: var(--tp-danger); }
+
+  /* ───── Local Buscar & Inicio ───── */
+  .paises { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .pais {
+    border: 1.5px solid var(--tp-line);
+    background: var(--tp-surface-soft);
+    border-radius: 14px;
+    padding: 13px 16px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .pais:hover { border-color: var(--tp-copper); }
+  .pais.activo { border-color: var(--tp-copper); background: var(--tp-copper-bg); }
+  .pais b { font-size: 1rem; color: var(--tp-slate); }
+  .pais small { color: var(--tp-muted); }
+
+  .opciones { display: flex; gap: 8px; flex-wrap: wrap; }
+  .opcion {
+    border: 1px solid var(--tp-line-strong);
+    background: var(--tp-surface);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 0.84rem;
+    font-weight: 500;
+  }
+  .opcion:hover { border-color: var(--tp-slate); }
+  .opcion.activo { background: var(--tp-slate); border-color: var(--tp-slate); color: #ffffff; }
+
+  .pasos { display: flex; flex-direction: column; gap: 12px; margin: 8px 0 18px; }
+  .paso { display: flex; align-items: center; gap: 12px; color: var(--tp-muted); }
+  .paso .marca-paso {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid var(--tp-line-strong);
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+  .paso.hecho { color: var(--tp-ink); }
+  .paso.hecho .marca-paso { background: var(--tp-green); border-color: var(--tp-green); color: #ffffff; }
+  .paso.actual { color: var(--tp-slate); font-weight: 600; }
+  .paso.actual .marca-paso {
+    border-color: var(--tp-copper);
+    border-top-color: transparent;
+    animation: gira 0.9s linear infinite;
+  }
   @keyframes gira { to { transform: rotate(360deg); } }
-  .registro { background: var(--fondo); border-radius: 12px; padding: 12px 14px; font-size: 13px; color: var(--suave); max-height: 150px; overflow: auto; white-space: pre-wrap; }
-  .resultado { font-weight: 600; margin-bottom: 14px; }
+  .registro {
+    background: var(--tp-surface-soft);
+    border: 1px solid var(--tp-line);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font: 12.5px/1.5 var(--tp-font-mono);
+    color: var(--tp-muted);
+    max-height: 160px;
+    overflow: auto;
+    white-space: pre-wrap;
+  }
+  .resultado { font-weight: 600; margin-bottom: 12px; }
 
-  /* Búsquedas anteriores */
-  .busquedas { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
-  .busqueda { background: var(--tarjeta); border: 1px solid var(--linea); border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
-  .busqueda b { font-weight: 600; }
-  .datos { display: flex; gap: 14px; color: var(--suave); font-size: 14px; flex-wrap: wrap; }
-  .datos strong { color: var(--texto); font-weight: 600; }
+  .busquedas { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+  .busqueda {
+    background: var(--tp-surface);
+    border: 1px solid var(--tp-line);
+    border-radius: 16px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .busqueda b { font-weight: 600; color: var(--tp-slate); font-size: 0.98rem; }
+  .datos { display: flex; gap: 12px; color: var(--tp-muted); font-size: 0.84rem; flex-wrap: wrap; }
+  .datos strong { color: var(--tp-ink); font-weight: 600; }
 
-  /* Contactar */
-  .aviso { border-radius: 14px; padding: 12px 16px; display: flex; gap: 10px; align-items: center; margin-bottom: 16px; }
-  .aviso.ok { background: var(--ok-suave); color: var(--ok); }
-  .aviso.no { background: var(--aviso-suave); color: var(--aviso); }
-  .aviso.info { background: var(--marca-suave); color: var(--marca); }
+  .tp-cards-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .tp-mini-card {
+    padding: 14px 16px;
+    border: 1px solid var(--tp-line);
+    border-radius: 12px;
+    background: var(--tp-surface);
+  }
+
+  /* ───── Local Contactar ───── */
   .contacto { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; }
-  .encabezado-lead { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
-  .encabezado-lead h3 { margin: 0; font-size: 21px; font-weight: 600; }
-  .sub { color: var(--suave); font-size: 14px; }
-  .chip { border-radius: 999px; padding: 3px 11px; font-size: 13px; white-space: nowrap; display: inline-block; }
-  .chip.gris { background: var(--marca-suave); color: var(--marca); }
-  .chip.ok { background: var(--ok-suave); color: var(--ok); }
-  .chip.no { background: var(--no-suave); color: var(--no); }
+  .encabezado-lead { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-bottom: 14px; }
+  .encabezado-lead h3 { margin: 0; font: 400 1.45rem/1.15 var(--tp-font-serif); color: var(--tp-slate); }
+  .sub { color: var(--tp-muted); font-size: 0.86rem; }
   .por-que { display: flex; flex-direction: column; gap: 10px; }
-  .hallazgo { background: var(--fondo); border-radius: 14px; padding: 12px 14px; }
-  .hallazgo b { display: block; font-weight: 600; margin-bottom: 2px; }
-  .hallazgo span { color: var(--suave); font-size: 14px; }
-  .pregunta { margin-top: 16px; padding: 16px; background: var(--marca-suave); border-radius: 14px; }
-  .pregunta p { margin: 0 0 10px; font-weight: 600; }
-  .navegar { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; color: var(--suave); }
-  .vacio { text-align: center; padding: 60px 20px; color: var(--suave); }
-  .vacio b { display: block; color: var(--texto); font-size: 18px; margin-bottom: 6px; }
+  .hallazgo { background: var(--tp-surface-soft); border: 1px solid var(--tp-line); border-radius: 12px; padding: 11px 13px; }
+  .hallazgo b { display: block; font-weight: 600; margin-bottom: 2px; color: var(--tp-slate); }
+  .hallazgo span { color: var(--tp-muted); font-size: 0.85rem; }
+  .pregunta {
+    margin-top: 16px;
+    padding: 16px;
+    background: var(--tp-copper-bg);
+    border: 1px solid #e3c4b7;
+    border-radius: 14px;
+  }
+  .pregunta p { margin: 0 0 10px; font-weight: 600; color: var(--tp-copper); }
+  .navegar { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; color: var(--tp-muted); font-size: 0.86rem; }
+  .vacio { text-align: center; padding: 48px 20px; color: var(--tp-muted); }
+  .vacio b { display: block; color: var(--tp-slate); font-size: 1.1rem; margin-bottom: 6px; }
 
-  /* Leads */
+  /* ───── Tables (Local Leads & Panel) ───── */
   .filtros { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-  .filtros select, .filtros input { width: auto; border-radius: 999px; padding: 8px 14px; background: var(--tarjeta); }
-  .filtros input { min-width: 240px; }
-  .tabla { background: var(--tarjeta); border: 1px solid var(--linea); border-radius: var(--radio); overflow: hidden; }
-  table { width: 100%; border-collapse: collapse; }
-  th { text-align: left; font-weight: 600; color: var(--suave); font-size: 13px; padding: 12px 14px; border-bottom: 1px solid var(--linea); cursor: pointer; white-space: nowrap; }
-  td { padding: 12px 14px; border-bottom: 1px solid var(--linea); }
+  .filtros select, .filtros input { width: auto; min-height: 38px; border-radius: 10px; padding: 6px 12px; background: var(--tp-surface); }
+  .filtros input { min-width: 240px; flex: 1 1 220px; }
+  .tp-table-wrap { width: 100%; overflow-x: auto; }
+  .tp-table, .tabla table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  .tp-table th, .tp-table td, .tabla th, .tabla td {
+    padding: 12px 15px;
+    text-align: left;
+    border-bottom: 1px solid var(--tp-line);
+    vertical-align: middle;
+  }
+  .tp-table th, .tabla th {
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--tp-muted);
+    background: var(--tp-surface-soft);
+    white-space: nowrap;
+  }
+  .tabla th { cursor: pointer; }
   tr.fila { cursor: pointer; }
-  tr.fila:hover td { background: var(--marca-suave); }
-  .num { text-align: right; font-variant-numeric: tabular-nums; }
-  .iconos { display: flex; gap: 6px; color: var(--linea); }
-  .iconos svg { width: 17px; height: 17px; }
-  .iconos .si { color: var(--marca); }
+  tr.fila:hover td { background: var(--tp-surface-soft); }
+  .num { text-align: right !important; font-variant-numeric: tabular-nums; }
+  .iconos { display: flex; gap: 6px; color: var(--tp-line-strong); }
+  .iconos svg { width: 16px; height: 16px; }
+  .iconos .si { color: var(--tp-copper); }
 
-  /* Panel lateral de detalle */
-  .velo { position: fixed; inset: 0; background: rgba(0,0,0,.25); }
-  .cajon { position: fixed; top: 0; right: 0; bottom: 0; width: 460px; max-width: 100%; background: var(--tarjeta); border-left: 1px solid var(--linea); padding: 26px; overflow: auto; box-shadow: -10px 0 30px rgba(0,0,0,.08); }
-  .cajon h3 { margin: 0 0 4px; font-size: 20px; }
-  .cajon h4 { margin: 22px 0 8px; font-size: 14px; color: var(--suave); font-weight: 600; }
-  .cerrar { float: right; border: 0; background: none; cursor: pointer; color: var(--suave); padding: 4px; }
-  .borrador { white-space: pre-wrap; background: var(--fondo); border-radius: 14px; padding: 14px; }
+  /* ───── Local Slide-Over Drawer ───── */
+  .velo { position: fixed; inset: 0; background: rgb(24 38 43 / 0.45); z-index: 60; }
+  .cajon {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 460px;
+    max-width: 100%;
+    background: var(--tp-surface);
+    border-left: 1px solid var(--tp-line);
+    padding: 24px;
+    overflow: auto;
+    box-shadow: -12px 0 32px rgb(18 28 32 / 0.16);
+    z-index: 65;
+  }
+  .cajon h3 { margin: 0 0 4px; font: 400 1.45rem/1.15 var(--tp-font-serif); color: var(--tp-slate); }
+  .cajon h4 { margin: 20px 0 8px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--tp-muted); font-weight: 700; }
+  .cerrar { float: right; border: 0; background: none; color: var(--tp-muted); padding: 4px; }
+  .borrador { white-space: pre-wrap; background: var(--tp-surface-soft); border: 1px solid var(--tp-line); border-radius: 12px; padding: 12px 14px; font-size: 0.88rem; }
 
-  .aviso-flotante { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--texto); color: var(--fondo); padding: 11px 20px; border-radius: 999px; opacity: 0; transition: opacity .2s; pointer-events: none; }
-  .aviso-flotante.ver { opacity: 1; }
+  /* ───── Panel Compartido: Toolbar & Monte Propiedades Expandable Rows ───── */
+  .tp-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--tp-line);
+  }
+  .tp-search { position: relative; flex: 1 1 240px; min-width: 190px; }
+  .tp-search svg {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--tp-muted);
+    pointer-events: none;
+  }
+  .tp-search input { padding-left: 38px; background: var(--tp-surface-soft); }
+  .tp-segmented {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 10px;
+    background: var(--tp-canvas);
+    border: 1px solid var(--tp-line);
+  }
+  .tp-segmented button {
+    border: 0;
+    background: transparent;
+    color: var(--tp-muted);
+    min-height: 32px;
+    padding: 4px 11px;
+    border-radius: 7px;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .tp-segmented button[aria-pressed="true"] {
+    background: var(--tp-surface);
+    color: var(--tp-slate);
+    box-shadow: 0 1px 3px rgb(35 52 58 / 0.12);
+  }
+  .tp-filter-select { width: auto !important; min-width: 145px; background: var(--tp-surface) !important; font-size: 0.84rem; }
+  .tp-list-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 20px;
+    background: var(--tp-surface-soft);
+    border-bottom: 1px solid var(--tp-line);
+    font-size: 0.8rem;
+    color: var(--tp-muted);
+  }
+
+  .tp-entries { margin: 0; padding: 0; list-style: none; }
+  .tp-entry { border-bottom: 1px solid var(--tp-line); }
+  .tp-entry:last-child { border-bottom: 0; }
+  .tp-row { display: flex; align-items: center; }
+  .tp-row:hover { background: var(--tp-surface-soft); }
+  .tp-row.is-open { background: #f5efe4; }
+  .tp-row-toggle {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    padding: 13px 14px 13px 20px;
+    display: grid;
+    grid-template-columns: 6.2rem minmax(0, 1.45fr) 9.5rem 8.2rem 5rem 20px;
+    gap: 12px;
+    align-items: center;
+  }
+  .tp-row-toggle > svg.tp-chevron { color: var(--tp-muted); transition: transform 0.16s ease; }
+  .tp-row-toggle[aria-expanded="true"] > svg.tp-chevron { transform: rotate(180deg); }
+  .tp-row-phone-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 20px 8px 4px;
+    flex-shrink: 0;
+  }
+  .tp-owner-pill {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.73rem;
+    font-weight: 700;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tp-owner-pill.is-mine { background: var(--tp-green-bg); color: var(--tp-green); }
+  .tp-owner-pill.is-team { background: var(--tp-canvas); color: var(--tp-muted); border: 1px solid var(--tp-line); }
+  .tp-company-col { min-width: 0; }
+  .tp-company-col strong {
+    display: block;
+    font-weight: 600;
+    font-size: 0.94rem;
+    color: var(--tp-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tp-company-col small {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--tp-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tp-rubro-chip {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--tp-copper-bg);
+    color: var(--tp-copper);
+    font-size: 0.76rem;
+    font-weight: 600;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    justify-self: start;
+  }
+  .tp-status-pill {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 600;
+  }
+  .tp-status-pill.st-registered { background: var(--tp-canvas); color: var(--tp-ink); border: 1px solid var(--tp-line); }
+  .tp-status-pill.st-qualified, .tp-status-pill.st-validated { background: var(--tp-blue-bg); color: var(--tp-blue); }
+  .tp-status-pill.st-quoted { background: var(--tp-warn-bg); color: var(--tp-warn); }
+  .tp-status-pill.st-deposit_paid, .tp-status-pill.st-in_delivery, .tp-status-pill.st-delivered { background: var(--tp-green-bg); color: var(--tp-green); }
+  .tp-status-pill.st-closed_lost { background: var(--tp-danger-bg); color: var(--tp-danger); }
+  .tp-status-pill.st-on_hold { background: #ece8df; color: var(--tp-muted); }
+  .tp-date-col { font-size: 0.78rem; color: var(--tp-muted); text-align: right; font-variant-numeric: tabular-nums; }
+  .tp-phone-text { font-size: 0.84rem; font-weight: 600; color: var(--tp-slate); font-variant-numeric: tabular-nums; }
+
+  .tp-detail {
+    padding: 18px 22px 22px;
+    background: var(--tp-surface-soft);
+    border-top: 1px solid var(--tp-line);
+  }
+  .tp-detail-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(14rem, 0.75fr);
+    gap: 22px;
+    align-items: start;
+  }
+  .tp-detail-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding-top: 6px;
+  }
+  .tp-facts {
+    margin: 0;
+    padding: 0 0 0 20px;
+    border-left: 1px solid var(--tp-line);
+    display: grid;
+    gap: 10px;
+  }
+  .tp-facts dt { font-size: 0.74rem; font-weight: 600; color: var(--tp-muted); }
+  .tp-facts dd { margin: 2px 0 0; font-size: 0.86rem; color: var(--tp-ink); }
+  .tp-mono { font-family: var(--tp-font-mono); font-size: 0.78rem; }
+  .tp-empty { padding: 34px 22px; text-align: center; color: var(--tp-muted); }
+
+  /* ───── Modal & Toast ───── */
+  dialog.tp-modal {
+    border: 1px solid var(--tp-line);
+    border-radius: 18px;
+    padding: 0;
+    width: min(94vw, 42rem);
+    background: var(--tp-surface);
+    color: var(--tp-ink);
+    box-shadow: 0 24px 60px rgb(18 28 32 / 0.28);
+  }
+  dialog.tp-modal::backdrop { background: rgb(24 38 43 / 0.55); backdrop-filter: blur(3px); }
+  .tp-modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 22px;
+    border-bottom: 1px solid var(--tp-line);
+  }
+  .tp-modal-head h2 { margin: 0; font: 400 1.4rem/1.15 var(--tp-font-serif); color: var(--tp-slate); }
+  .tp-modal-body { padding: 18px 22px 22px; }
+
+  .aviso-flotante {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 90;
+    padding: 10px 16px;
+    border-radius: 10px;
+    background: var(--tp-slate);
+    color: #ffffff;
+    font-size: 0.86rem;
+    font-weight: 600;
+    box-shadow: 0 10px 26px rgb(18 28 32 / 0.28);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    pointer-events: none;
+  }
+  .aviso-flotante.ver { opacity: 1; transform: translateY(0); }
+
+  /* ───── Responsive ───── */
+  @media (max-width: 1120px) {
+    .tp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tp-row-toggle { grid-template-columns: 5.4rem minmax(0, 1.3fr) 8.2rem 7.4rem 20px; }
+    .tp-date-col { display: none; }
+    .contacto { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 960px) {
+    .tp-shell { grid-template-columns: 1fr; }
+    .tp-sidebar {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 278px;
+      transform: translateX(-105%);
+      transition: transform 0.2s ease;
+    }
+    .tp-sidebar.is-open { transform: translateX(0); }
+    .tp-sidebar-close { display: grid; }
+    .tp-overlay.is-open {
+      display: block;
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      background: rgb(18 28 32 / 0.45);
+    }
+    .tp-menu-btn { display: grid; }
+    .tp-topbar { padding: 0 16px; }
+    .tp-main { padding: 20px 16px 48px; }
+  }
+  @media (max-width: 760px) {
+    .paises, .fila-campos, .tp-form-grid, .tp-detail-grid { grid-template-columns: 1fr; }
+    .tp-row { flex-wrap: wrap; }
+    .tp-row-toggle {
+      flex-basis: 100%;
+      grid-template-columns: auto minmax(0, 1fr) auto 20px;
+      padding: 12px 14px 6px;
+      gap: 8px 10px;
+    }
+    .tp-rubro-chip { grid-column: 2; }
+    .tp-row-phone-actions { width: 100%; padding: 0 14px 10px; justify-content: space-between; }
+    .tp-facts { border-left: 0; border-top: 1px solid var(--tp-line); padding: 14px 0 0; }
+  }
 </style>
 </head>
 <body>
 
-<nav>
-  <div class="marca"><span class="logo" data-icono="lupa"></span>Prospector</div>
-  <button class="ir activo" data-vista="buscar"><span data-icono="lupa"></span>Buscar</button>
-  <button class="ir" data-vista="contactar"><span data-icono="charla"></span>Contactar<span class="contador" id="cuentaPendientes" hidden></span></button>
-  <button class="ir" data-vista="leads"><span data-icono="lista"></span>Todos los leads</button>
-  <button class="ir" data-vista="equipo"><span data-icono="equipo"></span>Equipo</button>
-  <button class="estado-equipo" id="badgeEquipo" type="button" title="Estado de sincronización del equipo"><span class="punto" id="badgeEquipoPunto"></span><span id="badgeEquipoTexto">Sin conectar</span></button>
-  <div class="relojes" id="relojes"></div>
-</nav>
+<div class="tp-shell">
+  <div id="tp-overlay" class="tp-overlay" aria-hidden="true"></div>
 
-<main>
-  <!-- ───────── Buscar ───────── -->
-  <section class="vista" id="vista-buscar">
-    <h1>Buscar negocios</h1>
-    <p class="bajada">Elegí país, rubro y zona. La app busca en Google Maps, revisa sus webs y les escribe el primer mensaje. Vos solo revisás y mandás.</p>
+  <!-- ───────── Sidebar oscuro fijo ───────── -->
+  <aside id="tp-sidebar" class="tp-sidebar" aria-label="Menú principal">
+    <div class="tp-brand">
+      <div class="tp-brand-row">
+        <div class="tp-brand-title">
+          <span class="tp-brand-mark" data-icono="lupa"></span>
+          <span>Prospector</span>
+        </div>
+        <button type="button" id="tp-sidebar-close" class="tp-sidebar-close" aria-label="Cerrar menú">
+          <span data-icono="cerrar"></span>
+        </button>
+      </div>
+      <span class="tp-brand-sub">Panel operativo</span>
+    </div>
 
-    <div class="tarjeta" id="formulario">
-      <div class="campo"><span>País</span>
-        <div class="paises" id="paisesBuscar"></div>
+    <div class="tp-welcome">
+      <span class="tp-eyebrow">Sesión local</span>
+      <p id="sidebarSaludo">Hola, equipo</p>
+      <small id="sidebarSubtitulo">Sin usuario configurado</small>
+    </div>
+
+    <div class="tp-nav-group">
+      <div class="tp-nav-label">Prospección local</div>
+      <nav class="tp-nav" aria-label="Prospección local">
+        <button type="button" class="ir activo" data-vista="inicio"><span data-icono="inicio"></span><span>Inicio</span></button>
+        <button type="button" class="ir" data-vista="buscar"><span data-icono="lupa"></span><span>Buscar</span></button>
+        <button type="button" class="ir" data-vista="contactar"><span data-icono="charla"></span><span>Contactar</span><b class="contador" id="cuentaPendientes" hidden>0</b></button>
+        <button type="button" class="ir" data-vista="leads"><span data-icono="lista"></span><span>Leads locales</span></button>
+      </nav>
+    </div>
+
+    <div class="tp-nav-group">
+      <div class="tp-nav-label">Panel compartido (D1)</div>
+      <nav class="tp-nav" aria-label="Panel compartido">
+        <button type="button" class="ir" data-vista="prospectos"><span data-icono="prospectos"></span><span>Prospectos</span><b class="contador" id="nav-count-opps" hidden>0</b></button>
+        <button type="button" class="ir" data-vista="agenda"><span data-icono="agenda"></span><span>Agenda</span><b class="contador" id="nav-count-bookings" hidden>0</b></button>
+        <button type="button" class="ir" data-vista="capacidad"><span data-icono="capacidad"></span><span>Capacidad</span><b class="contador" id="nav-count-cap" hidden>0</b></button>
+        <button type="button" class="ir" data-vista="cotizador"><span data-icono="cotizador"></span><span>Cotizador</span></button>
+        <button type="button" class="ir" data-vista="metricas"><span data-icono="metricas"></span><span>Métricas</span></button>
+        <button type="button" class="ir" data-vista="equipo"><span data-icono="equipo"></span><span>Equipo</span></button>
+      </nav>
+    </div>
+
+    <div class="tp-sidebar-bottom">
+      <button class="estado-equipo" id="badgeEquipo" type="button" title="Estado de conexión con el panel compartido">
+        <span class="punto" id="badgeEquipoPunto"></span>
+        <span id="badgeEquipoTexto">Sin conectar</span>
+      </button>
+      <div class="relojes" id="relojes"></div>
+    </div>
+  </aside>
+
+  <!-- ───────── Workspace ───────── -->
+  <div class="tp-workspace">
+    <header class="tp-topbar">
+      <div class="tp-topbar-left">
+        <button type="button" id="tp-menu-btn" class="tp-menu-btn" aria-label="Abrir menú">
+          <span data-icono="menu"></span>
+        </button>
+        <span id="tp-breadcrumb-group">Prospección local</span>
+        <span class="tp-divider">/</span>
+        <strong id="tp-breadcrumb" style="color: var(--tp-slate);">Inicio</strong>
       </div>
-      <div class="fila-campos">
-        <label class="campo"><span>¿Qué tipo de negocio?</span>
-          <input type="text" id="rubro" list="sugerencias" placeholder="Ej.: clínicas dentales" autocomplete="off">
-          <datalist id="sugerencias"></datalist>
-        </label>
-        <label class="campo"><span>¿Dónde?</span>
-          <input type="text" id="zona" placeholder="Ej.: Valencia" autocomplete="off">
-        </label>
+      <div class="tp-topbar-right">
+        <span class="tp-live-pill" id="topbarLivePill">Modo local</span>
+        <div class="tp-avatar" id="topbarAvatar" title="Usuario">E</div>
       </div>
-      <div class="campo" style="margin-top:18px"><span>¿Cuántos negocios?</span>
-        <div class="opciones" id="cantidades">
-          <button class="opcion" data-n="10">10 · rápido</button>
-          <button class="opcion activo" data-n="20">20</button>
-          <button class="opcion" data-n="40">40 · tarda más</button>
+    </header>
+
+    <main class="tp-main">
+      <!-- ═════════ 1. INICIO ═════════ -->
+      <section class="vista" id="vista-inicio">
+        <div class="tp-heading">
+          <div>
+            <span class="tp-eyebrow">Prospección local</span>
+            <h1>Inicio</h1>
+            <p>Resumen de tu cola de mensajes, horarios por país y sincronización con el panel compartido.</p>
+          </div>
+          <div class="acciones">
+            <button type="button" class="tp-btn-secondary" id="inicioBtnBuscar"><span data-icono="lupa"></span>Nueva búsqueda</button>
+            <button type="button" class="tp-btn-primary" id="inicioBtnContactar"><span data-icono="charla"></span>Ir a contactar</button>
+          </div>
+        </div>
+
+        <div class="tp-stats">
+          <article class="tp-surface tp-stat">
+            <span class="tp-stat-label"><span data-icono="charla"></span>Por contactar</span>
+            <strong id="inicioKpiPendientes">0</strong>
+            <small id="inicioKpiPendientesSub">AR 0 · ES 0 · US 0</small>
+          </article>
+          <article class="tp-surface tp-stat">
+            <span class="tp-stat-label"><span data-icono="lupa"></span>Búsquedas hechas</span>
+            <strong id="inicioKpiBusquedas">0</strong>
+            <small>Nichos guardados localmente</small>
+          </article>
+          <article class="tp-surface tp-stat">
+            <span class="tp-stat-label"><span data-icono="prospectos"></span>Panel equipo</span>
+            <strong id="inicioKpiRemoto">–</strong>
+            <small id="inicioKpiRemotoSub">Sin conectar</small>
+          </article>
+          <article class="tp-surface tp-stat">
+            <span class="tp-stat-label"><span data-icono="equipo"></span>Outbox pendiente</span>
+            <strong id="inicioKpiOutbox">0</strong>
+            <small id="inicioKpiOutboxSub">Envíos pendientes de subir</small>
+          </article>
+        </div>
+
+        <h2 class="tp-subtitulo">Horarios de envío ahora</h2>
+        <div class="tp-cards-3" id="inicioRelojes"></div>
+
+        <h2 class="tp-subtitulo">Búsquedas recientes</h2>
+        <div class="busquedas" id="inicioBusquedas"></div>
+      </section>
+
+      <!-- ═════════ 2. BUSCAR ═════════ -->
+      <section class="vista" id="vista-buscar" hidden>
+        <div class="tp-heading">
+          <div>
+            <span class="tp-eyebrow">Prospección local</span>
+            <h1>Buscar negocios</h1>
+            <p>Elegí país, rubro y zona. La app busca en Google Maps, revisa sus webs y les escribe el primer mensaje. Vos solo revisás y mandás.</p>
+          </div>
+        </div>
+
+        <div class="tarjeta" id="formulario">
+          <div class="campo">
+            <span>País</span>
+            <div class="paises" id="paisesBuscar"></div>
+          </div>
+          <div class="fila-campos" style="margin-top: 16px;">
+            <label class="campo">
+              <span>¿Qué tipo de negocio?</span>
+              <input type="text" id="rubro" list="sugerencias" placeholder="Ej.: clínicas dentales" autocomplete="off">
+              <datalist id="sugerencias"></datalist>
+            </label>
+            <label class="campo">
+              <span>¿Dónde?</span>
+              <input type="text" id="zona" placeholder="Ej.: Valencia" autocomplete="off">
+            </label>
+          </div>
+          <div class="campo" style="margin-top: 16px;">
+            <span>¿Cuántos negocios?</span>
+            <div class="opciones" id="cantidades">
+              <button type="button" class="opcion" data-n="10">10 · rápido</button>
+              <button type="button" class="opcion activo" data-n="20">20</button>
+              <button type="button" class="opcion" data-n="40">40 · tarda más</button>
+            </div>
+          </div>
+          <div class="acciones" style="margin-top: 22px;">
+            <button type="button" class="boton primario grande" id="botonBuscar"><span data-icono="lupa"></span>Buscar</button>
+            <span class="sub" id="ayudaBuscar">Tarda unos minutos. Podés usar el resto de la app mientras tanto.</span>
+          </div>
+        </div>
+
+        <div class="tarjeta" id="progreso" hidden style="margin-top: 16px;">
+          <div class="encabezado-lead">
+            <div><h3 id="tituloProgreso"></h3><div class="sub" id="subProgreso"></div></div>
+            <button type="button" class="boton chico peligro" id="botonCancelar">Cancelar</button>
+          </div>
+          <div class="resultado" id="resultado" hidden></div>
+          <div class="pasos" id="pasos"></div>
+          <div class="registro" id="registro"></div>
+          <div class="acciones" style="margin-top: 16px;" id="accionesFin" hidden>
+            <button type="button" class="boton primario" id="irContactar">Ir a contactar</button>
+            <button type="button" class="boton" id="otraBusqueda">Hacer otra búsqueda</button>
+          </div>
+        </div>
+
+        <h2 class="tp-subtitulo">Búsquedas anteriores</h2>
+        <div class="busquedas" id="busquedas"></div>
+      </section>
+
+      <!-- ═════════ 3. CONTACTAR ═════════ -->
+      <section class="vista" id="vista-contactar" hidden>
+        <div class="tp-heading">
+          <div>
+            <span class="tp-eyebrow">Prospección local</span>
+            <h1>Contactar</h1>
+            <p>De a uno, el mejor primero. Revisá el mensaje, abrilo en WhatsApp o Gmail y contá si lo mandaste.</p>
+          </div>
+        </div>
+        <div class="opciones" id="paisesContactar" style="margin-bottom: 16px;"></div>
+        <div id="avisoHorario"></div>
+        <div id="contacto"></div>
+      </section>
+
+      <!-- ═════════ 4. LEADS LOCALES ═════════ -->
+      <section class="vista" id="vista-leads" hidden>
+        <div class="tp-heading">
+          <div>
+            <span class="tp-eyebrow">Prospección local</span>
+            <h1>Leads locales</h1>
+            <p id="resumenLeads">Cargando…</p>
+          </div>
+        </div>
+        <div class="filtros">
+          <select id="fPais"><option value="">Todos los países</option><option value="ar">Argentina</option><option value="es">España</option><option value="us">EE. UU.</option></select>
+          <select id="fEstado"><option value="">Todos los estados</option></select>
+          <select id="fNicho"><option value="">Todas las búsquedas</option></select>
+          <input type="search" id="fTexto" placeholder="Buscar por nombre, mail o teléfono">
+        </div>
+        <div class="tp-surface tabla">
+          <div class="tp-table-wrap">
+            <table>
+              <thead><tr>
+                <th data-orden="nombre">Negocio</th><th data-orden="pais">País</th><th data-orden="estado">Estado</th>
+                <th data-orden="score" class="num">Web</th><th data-orden="potencial" class="num">Potencial</th><th>Contacto</th>
+              </tr></thead>
+              <tbody id="filas"></tbody>
+            </table>
+          </div>
+          <div style="padding: 14px; text-align: center;" id="mas" hidden><button type="button" class="boton chico">Mostrar más</button></div>
+        </div>
+      </section>
+
+      <!-- ═════════ 5. PROSPECTOS (PANEL D1) ═════════ -->
+      <section class="vista" id="vista-prospectos" hidden>
+        <div class="tp-heading">
+          <div>
+            <span class="tp-eyebrow">Panel compartido (D1)</span>
+            <h1>Prospectos</h1>
+            <p>Tus prospectos aparecen primero. Cada teléfono y dominio queda reclamado para evitar duplicados entre compañeros.</p>
+          </div>
+          <div class="acciones">
+            <button type="button" id="btn-refresh-opps" class="tp-btn-secondary">Actualizar</button>
+            <button type="button" id="btn-open-new-opp" class="tp-btn-primary"><span data-icono="mas"></span>Nuevo prospecto</button>
+          </div>
+        </div>
+
+        <div id="prospectosOfflineNotice"></div>
+
+        <div class="tp-stats">
+          <article class="tp-surface tp-stat">
+            <span class="tp-stat-label"><span data-icono="usuario"></span>Tuyos</span>
+            <strong id="kpi-mine">0</strong>
+            <small>Minados o asignados a vos</small>
+          </article>
+          <article class="tp-surface tp-stat">
+            <span class="tp-stat-label"><span data-icono="equipo"></span>Total equipo</span>
+            <strong id="kpi-total">0</strong>
+            <small>Prospectos en la base compartida</small>
+          </article>
+          <article class="tp-surface tp-stat">
+            <span class="tp-stat-label"><span data-icono="charla"></span>En seguimiento</span>
+            <strong id="kpi-active">0</strong>
+            <small>Calificados, validados o cotizados</small>
+          </article>
+          <article class="tp-surface tp-stat">
+            <span class="tp-stat-label"><span data-icono="check"></span>Señas y entregas</span>
+            <strong id="kpi-won">0</strong>
+            <small>Con seña acreditada o en curso</small>
+          </article>
+        </div>
+
+        <div class="tp-surface">
+          <div class="tp-toolbar">
+            <div class="tp-search">
+              <span data-icono="lupa"></span>
+              <input id="opp-search-input" type="search" placeholder="Buscar por nombre, teléfono o rubro…" autocomplete="off">
+            </div>
+            <div class="tp-segmented" role="group" aria-label="Filtrar por responsable">
+              <button type="button" data-owner-scope="mine_first" aria-pressed="true">Míos primero</button>
+              <button type="button" data-owner-scope="mine_only" aria-pressed="false">Solo míos</button>
+              <button type="button" data-owner-scope="others" aria-pressed="false">Equipo</button>
+            </div>
+            <select id="opp-rubro-filter" class="tp-filter-select" aria-label="Filtrar por rubro"><option value="">Todos los rubros</option></select>
+            <select id="opp-status-filter" class="tp-filter-select" aria-label="Filtrar por estado"><option value="">Todos los estados</option></select>
+            <select id="opp-referral-filter" class="tp-filter-select" aria-label="Filtrar referidos">
+              <option value="all">Origen: todos</option>
+              <option value="direct">Sin referidos</option>
+              <option value="referral">Solo referidos</option>
+            </select>
+          </div>
+          <div class="tp-list-meta">
+            <span id="opp-result-count">Conectá el equipo para ver los prospectos compartidos.</span>
+            <span>Clic en una fila para editar estado, notas o responsable</span>
+          </div>
+          <ul id="panel-opps-list" class="tp-entries" aria-label="Lista de prospectos"></ul>
+        </div>
+      </section>
+
+      <!-- ═════════ 6. AGENDA (PANEL D1) ═════════ -->
+      <section class="vista" id="vista-agenda" hidden>
+        <div class="tp-heading">
+          <div>
+            <span class="tp-eyebrow">Panel compartido (D1)</span>
+            <h1>Agenda del equipo</h1>
+            <p>Turnos reservados para llamadas de relevamiento. Tener lugar de reunión libre no compromete fecha de inicio de desarrollo.</p>
+          </div>
+          <button type="button" id="btn-refresh-bookings" class="tp-btn-secondary">Actualizar</button>
+        </div>
+        <div id="agendaOfflineNotice"></div>
+        <div class="tp-cards-3" id="panel-agenda-members"></div>
+        <div class="tp-surface">
+          <div class="tp-table-wrap">
+            <table class="tp-table">
+              <thead><tr>
+                <th>Inicio UTC</th><th>Responsable</th><th>Cliente</th><th>Tipo / Especialidad</th><th>Estado</th><th>Acción</th>
+              </tr></thead>
+              <tbody id="panel-bookings-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═════════ 7. CAPACIDAD (PANEL D1) ═════════ -->
+      <section class="vista" id="vista-capacidad" hidden>
+        <div class="tp-heading">
+          <div>
+            <span class="tp-eyebrow">Panel compartido (D1)</span>
+            <h1>Capacidad semanal</h1>
+            <p>Controla las horas disponibles antes de comprometer una fecha de inicio. Exige seña acreditada y material completo.</p>
+          </div>
+        </div>
+        <div id="capacidadOfflineNotice"></div>
+        <div class="tp-surface tp-section-body" style="margin-bottom: 20px;">
+          <div class="tp-form-grid" style="align-items: end;">
+            <div class="tp-field">
+              <label for="cap-week-input">Semana a consultar</label>
+              <input id="cap-week-input" type="date">
+            </div>
+            <div class="tp-field">
+              <label for="cap-offer-select">Oferta</label>
+              <select id="cap-offer-select">
+                <option value="web-inmobiliaria">Web Inmobiliaria (15h total / 4h crítica)</option>
+                <option value="web-emprendimiento">Web Emprendimiento (30h total / 10h crítica)</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-top: 14px; display: flex; gap: 10px; align-items: center;">
+            <button type="button" class="tp-btn-secondary tp-btn-sm" id="btn-refresh-cap">Consultar semana</button>
+          </div>
+          <div id="cap-alert-box" class="tp-notice" style="margin-top: 14px; margin-bottom: 0;" hidden></div>
+          <form id="cap-reserve-form" class="tp-form-grid" style="margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--tp-line);">
+            <div class="tp-field">
+              <label for="cap-opp-id">ID Oportunidad (opcional)</label>
+              <input id="cap-opp-id" name="opportunityId" placeholder="UUID de oportunidad">
+            </div>
+            <div class="tp-field">
+              <label for="cap-owner-id">Responsable</label>
+              <select id="cap-owner-id" name="ownerId"></select>
+            </div>
+            <label class="tp-check-row is-wide" style="grid-column: 1 / -1;">
+              <input id="cap-material-deposit" name="materialAndDepositConfirmed" type="checkbox">
+              <span>Confirmo seña acreditada y material base completo del cliente</span>
+            </label>
+            <div style="grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+              <button type="submit" class="tp-btn-primary tp-btn-sm">Comprometer inicio semanal</button>
+              <span id="cap-reserve-msg" style="font-size: 0.85rem; color: var(--tp-muted);"></span>
+            </div>
+          </form>
+        </div>
+        <div class="tp-surface">
+          <div class="tp-table-wrap">
+            <table class="tp-table">
+              <thead><tr>
+                <th>Semana (Lunes)</th><th>Oferta</th><th>Responsable</th><th>Horas (Total / Crítica)</th><th>Estado</th><th>Acción</th>
+              </tr></thead>
+              <tbody id="panel-cap-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═════════ 8. COTIZADOR (PANEL D1) ═════════ -->
+      <section class="vista" id="vista-cotizador" hidden>
+        <div class="tp-heading">
+          <div>
+            <span class="tp-eyebrow">Panel compartido (D1)</span>
+            <h1>Cotizador asistido</h1>
+            <p>Evalúa alcance, faltantes obligatorios, esfuerzo estimado y reglas de escalamiento directo contra el servidor del equipo.</p>
+          </div>
+        </div>
+        <div id="cotizadorOfflineNotice"></div>
+        <div class="tp-surface tp-section-body">
+          <form id="panel-quote-form" class="tp-form-grid">
+            <div class="tp-field">
+              <label for="q-offer">Oferta *</label>
+              <select id="q-offer" name="offerId">
+                <option value="web-inmobiliaria">Web Inmobiliaria</option>
+                <option value="web-emprendimiento">Web Emprendimiento</option>
+              </select>
+            </div>
+            <div class="tp-field">
+              <label for="q-opp-id">ID Oportunidad (para registrar log)</label>
+              <input id="q-opp-id" name="opportunityId" placeholder="Opcional">
+            </div>
+            <div class="tp-field">
+              <label for="q-qty">Cantidad (propiedades o unidades/lotes)</label>
+              <input id="q-qty" name="quantity" type="number" min="0" placeholder="Ej. 25">
+            </div>
+            <div class="tp-field">
+              <label for="q-loading">Modalidad de carga</label>
+              <select id="q-loading" name="loadingMode">
+                <option value="">-- Seleccionar --</option>
+                <option value="manual_initial">Carga inicial manual</option>
+                <option value="self_managed_panel">Panel autoadministrable</option>
+                <option value="crm_sync">Sincronización CRM</option>
+              </select>
+            </div>
+            <div class="tp-field">
+              <label for="q-material">Material de origen</label>
+              <select id="q-material" name="sourceMaterial">
+                <option value="">-- Seleccionar --</option>
+                <option value="client_ready">Listo por cliente</option>
+                <option value="spreadsheet_and_photos">Planilla y fotos</option>
+                <option value="render_and_masterplan">Renders y masterplan</option>
+                <option value="needs_cleanup">Requiere limpieza</option>
+              </select>
+            </div>
+            <div class="tp-field">
+              <label for="q-integration">Integración</label>
+              <select id="q-integration" name="integrationType">
+                <option value="">-- Seleccionar --</option>
+                <option value="none">Sin integración</option>
+                <option value="tokko_api">Tokko Broker API</option>
+              </select>
+            </div>
+            <div class="tp-field">
+              <label for="q-discount">Descuento solicitado (%)</label>
+              <input id="q-discount" name="requestedDiscountPercent" type="number" value="0">
+            </div>
+            <div class="tp-field">
+              <label for="q-deadline">Plazo pedido (días)</label>
+              <input id="q-deadline" name="requestedDeadlineDays" type="number" placeholder="Ej. 14">
+            </div>
+            <div class="tp-field">
+              <label for="q-asof">Fecha de consulta</label>
+              <input id="q-asof" name="asOfDate" type="date">
+            </div>
+            <div class="tp-field" style="gap: 8px; align-content: center;">
+              <label class="tp-check-row"><input id="q-int-verified" name="integrationVerified" type="checkbox"><span>Integración API verificada</span></label>
+              <label class="tp-check-row"><input id="q-map" name="hasInteractiveMap" type="checkbox"><span>Incluye plano interactivo</span></label>
+              <label class="tp-check-row"><input id="q-map-verified" name="interactiveMapVerified" type="checkbox"><span>Masterplan SVG verificado</span></label>
+              <label class="tp-check-row"><input id="q-custom" name="customScopeRequested" type="checkbox"><span>Solicita alcance fuera de ficha</span></label>
+            </div>
+            <div style="grid-column: 1 / -1;">
+              <button type="submit" class="tp-btn-primary">Evaluar cotización y registrar log</button>
+            </div>
+          </form>
+          <div id="panel-quote-output" style="margin-top: 18px;"></div>
+        </div>
+      </section>
+
+      <!-- ═════════ 9. MÉTRICAS (PANEL D1) ═════════ -->
+      <section class="vista" id="vista-metricas" hidden>
+        <div class="tp-heading">
+          <div>
+            <span class="tp-eyebrow">Panel compartido (D1)</span>
+            <h1>Métricas por canal</h1>
+            <p>Comparación entre Prospector, Google Ads y Meta Ads con los referidos separados en su propia fila.</p>
+          </div>
+          <button type="button" id="btn-refresh-metrics" class="tp-btn-secondary">Actualizar</button>
+        </div>
+        <div id="metricasOfflineNotice"></div>
+        <div class="tp-surface tp-section-body" style="margin-bottom: 20px;">
+          <form id="metrics-spend-form" class="tp-form-grid" style="grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); align-items: end;">
+            <div class="tp-field"><label for="sp-prospector">Gasto Prospector</label><input id="sp-prospector" type="number" min="0" value="0"></div>
+            <div class="tp-field"><label for="sp-google">Gasto Google Ads</label><input id="sp-google" type="number" min="0" value="0"></div>
+            <div class="tp-field"><label for="sp-meta">Gasto Meta Ads</label><input id="sp-meta" type="number" min="0" value="0"></div>
+            <div><button type="submit" class="tp-btn-secondary">Recalcular costos</button></div>
+          </form>
+        </div>
+        <div class="tp-surface">
+          <div class="tp-table-wrap">
+            <table class="tp-table">
+              <thead><tr>
+                <th>Canal</th><th>Empresas únicas</th><th>Conv. decisor</th><th>Propuestas</th>
+                <th>Señas</th><th>Horas</th><th>Gasto</th><th>Costo / Oport.</th><th>Costo esp. / Cliente</th>
+              </tr></thead>
+              <tbody id="panel-metrics-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═════════ 10. EQUIPO ═════════ -->
+      <section class="vista" id="vista-equipo" hidden>
+        <div class="tp-heading">
+          <div>
+            <span class="tp-eyebrow">Panel compartido (D1)</span>
+            <h1>Equipo</h1>
+            <p>Conectá tu usuario con el panel compartido para evitar contactar dos veces al mismo negocio y operar desde esta ventana.</p>
+          </div>
+        </div>
+        <div id="equipoEstadoBox"></div>
+        <div class="tarjeta">
+          <div class="campo">
+            <span>Usuario</span>
+            <div class="opciones" id="eqPresets" style="margin-bottom: 4px;">
+              <button type="button" class="opcion" data-user="felipe">felipe</button>
+              <button type="button" class="opcion" data-user="simon">simon</button>
+              <button type="button" class="opcion" data-user="mikeas">mikeas</button>
+            </div>
+            <input type="text" id="eqUserId" list="eqUsuarios" placeholder="Ej.: felipe, simon, mikeas" autocomplete="off">
+            <datalist id="eqUsuarios"><option value="felipe"><option value="simon"><option value="mikeas"></datalist>
+          </div>
+          <div class="campo" style="margin-top: 16px;">
+            <span>URL del servidor</span>
+            <input type="url" id="eqUrl" placeholder="https://panel.ejemplo.com" autocomplete="off">
+            <small>URL base del panel de la agencia (o endpoint completo /api/panel/opportunities).</small>
+          </div>
+          <div class="fila-campos" style="margin-top: 16px;">
+            <label class="campo">
+              <span>Client ID</span>
+              <input type="text" id="eqClientId" placeholder="CF-Access-Client-Id" autocomplete="off">
+            </label>
+            <label class="campo">
+              <span>Client Secret</span>
+              <input type="password" id="eqClientSecret" placeholder="CF-Access-Client-Secret" autocomplete="off">
+              <small id="eqSecretHint">Se guarda solo en tu carpeta local data/.</small>
+            </label>
+          </div>
+          <div class="acciones" style="margin-top: 22px;">
+            <button type="button" class="boton primario" id="eqGuardar">Guardar y probar conexión</button>
+            <button type="button" class="boton" id="eqSincronizar">Sincronizar ahora</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- Modal Nuevo Prospecto (Panel D1) -->
+<dialog id="new-opp-modal" class="tp-modal" aria-labelledby="new-opp-modal-title">
+  <div class="tp-modal-head">
+    <h2 id="new-opp-modal-title">Registrar prospecto</h2>
+    <button type="button" id="btn-close-new-opp" class="tp-btn-icon" aria-label="Cerrar ventana">Cerrar</button>
+  </div>
+  <div class="tp-modal-body">
+    <form id="panel-new-opp-form" class="tp-form-grid">
+      <div class="tp-field"><label for="new-opp-company">Nombre o empresa *</label><input id="new-opp-company" name="company_name" required placeholder="Ej. Inmobiliaria Sur"></div>
+      <div class="tp-field"><label for="new-opp-phone">Teléfono / WhatsApp</label><input id="new-opp-phone" name="contact_phone" placeholder="Ej. 11 5555-1234"></div>
+      <div class="tp-field"><label for="new-opp-rubro">Rubro</label><input id="new-opp-rubro" name="rubro" placeholder="Ej. Inmobiliarias, Salud"></div>
+      <div class="tp-field"><label for="new-opp-contact">Persona de contacto</label><input id="new-opp-contact" name="contact_name" placeholder="Opcional"></div>
+      <div class="tp-field"><label for="new-opp-email">Email</label><input id="new-opp-email" name="contact_email" type="email" placeholder="Opcional"></div>
+      <div class="tp-field"><label for="new-opp-origin">Origen</label>
+        <select id="new-opp-origin" name="origin_channel">
+          <option value="prospector">Prospector</option>
+          <option value="direct">Directo / Instagram / Manual</option>
+          <option value="google_ads">Google Ads</option>
+          <option value="meta_ads">Meta Ads</option>
+          <option value="referral">Referido</option>
+        </select>
+      </div>
+      <div class="tp-field"><label for="new-opp-response">Canal de contacto</label>
+        <select id="new-opp-response" name="response_channel">
+          <option value="whatsapp">WhatsApp</option>
+          <option value="email">Email</option>
+          <option value="phone">Teléfono</option>
+          <option value="meeting">Reunión</option>
+        </select>
+      </div>
+      <div class="tp-field"><label for="new-opp-offer">Producto</label>
+        <select id="new-opp-offer" name="offer_id">
+          <option value="web-inmobiliaria">Web Inmobiliaria</option>
+          <option value="web-emprendimiento">Web Emprendimiento</option>
+        </select>
+      </div>
+      <div class="tp-field is-wide"><label for="new-opp-next">Próxima acción / Nota</label><input id="new-opp-next" name="next_action" placeholder="Ej. Esperando respuesta por WhatsApp"></div>
+      <div id="new-opp-claim-warning" class="tp-notice tp-notice-warn is-wide" role="status" style="grid-column: 1 / -1; display: none;"></div>
+      <div class="tp-detail-actions">
+        <span id="new-opp-status" style="font-size: 0.85rem; color: var(--tp-muted);"></span>
+        <div style="display: flex; gap: 10px;">
+          <button type="button" id="btn-cancel-new-opp" class="tp-btn-secondary tp-btn-sm">Cancelar</button>
+          <button type="submit" class="tp-btn-primary tp-btn-sm">Guardar prospecto</button>
         </div>
       </div>
-      <div class="acciones" style="margin-top:24px">
-        <button class="boton primario grande" id="botonBuscar"><span data-icono="lupa"></span>Buscar</button>
-        <span class="sub" id="ayudaBuscar">Tarda unos minutos. Podés usar el resto de la app mientras tanto.</span>
-      </div>
-    </div>
-
-    <div class="tarjeta" id="progreso" hidden>
-      <div class="encabezado-lead">
-        <div><h3 id="tituloProgreso"></h3><div class="sub" id="subProgreso"></div></div>
-        <button class="boton chico peligro" id="botonCancelar">Cancelar</button>
-      </div>
-      <div class="resultado" id="resultado" hidden></div>
-      <div class="pasos" id="pasos"></div>
-      <div class="registro" id="registro"></div>
-      <div class="acciones" style="margin-top:16px" id="accionesFin" hidden>
-        <button class="boton primario" id="irContactar">Ir a contactar</button>
-        <button class="boton" id="otraBusqueda">Hacer otra búsqueda</button>
-      </div>
-    </div>
-
-    <h2>Búsquedas anteriores</h2>
-    <div class="busquedas" id="busquedas"></div>
-  </section>
-
-  <!-- ───────── Contactar ───────── -->
-  <section class="vista" id="vista-contactar" hidden>
-    <h1>Contactar</h1>
-    <p class="bajada">De a uno, el mejor primero. Revisá el mensaje, abrilo en WhatsApp o Gmail y contá si lo mandaste.</p>
-    <div class="opciones" id="paisesContactar" style="margin-bottom:18px"></div>
-    <div id="avisoHorario"></div>
-    <div id="contacto"></div>
-  </section>
-
-  <!-- ───────── Leads ───────── -->
-  <section class="vista" id="vista-leads" hidden>
-    <h1>Todos los leads</h1>
-    <p class="bajada" id="resumenLeads">Cargando…</p>
-    <div class="filtros">
-      <select id="fPais"><option value="">Todos los países</option><option value="ar">Argentina</option><option value="es">España</option><option value="us">EE. UU.</option></select>
-      <select id="fEstado"><option value="">Todos los estados</option></select>
-      <select id="fNicho"><option value="">Todas las búsquedas</option></select>
-      <input type="search" id="fTexto" placeholder="Buscar por nombre, mail o teléfono">
-    </div>
-    <div class="tabla">
-      <table>
-        <thead><tr>
-          <th data-orden="nombre">Negocio</th><th data-orden="pais">País</th><th data-orden="estado">Estado</th>
-          <th data-orden="score" class="num">Web</th><th data-orden="potencial" class="num">Potencial</th><th>Contacto</th>
-        </tr></thead>
-        <tbody id="filas"></tbody>
-      </table>
-      <div style="padding:14px;text-align:center" id="mas" hidden><button class="boton chico">Mostrar más</button></div>
-    </div>
-  </section>
-
-  <!-- ───────── Equipo ───────── -->
-  <section class="vista" id="vista-equipo" hidden>
-    <h1>Equipo</h1>
-    <p class="bajada">Conectá tu usuario con el panel compartido para evitar contactar dos veces al mismo negocio.</p>
-    <div id="equipoEstadoBox"></div>
-    <div class="tarjeta">
-      <div class="campo">
-        <span>Usuario</span>
-        <div class="opciones" id="eqPresets" style="margin-bottom:4px">
-          <button type="button" class="opcion" data-user="felipe">felipe</button>
-          <button type="button" class="opcion" data-user="simon">simon</button>
-          <button type="button" class="opcion" data-user="mikeas">mikeas</button>
-        </div>
-        <input type="text" id="eqUserId" list="eqUsuarios" placeholder="Ej.: felipe, simon, mikeas" autocomplete="off">
-        <datalist id="eqUsuarios"><option value="felipe"><option value="simon"><option value="mikeas"></datalist>
-      </div>
-      <div class="campo" style="margin-top:16px">
-        <span>URL del servidor</span>
-        <input type="url" id="eqUrl" placeholder="https://panel.ejemplo.com" autocomplete="off">
-        <small>URL base del panel de la agencia (o endpoint completo /api/panel/opportunities).</small>
-      </div>
-      <div class="fila-campos">
-        <label class="campo"><span>Client ID</span>
-          <input type="text" id="eqClientId" placeholder="CF-Access-Client-Id" autocomplete="off">
-        </label>
-        <label class="campo"><span>Client Secret</span>
-          <input type="password" id="eqClientSecret" placeholder="CF-Access-Client-Secret" autocomplete="off">
-          <small id="eqSecretHint">Se guarda solo en tu carpeta local data/.</small>
-        </label>
-      </div>
-      <div class="acciones" style="margin-top:22px">
-        <button class="boton primario" id="eqGuardar">Guardar y probar conexión</button>
-        <button class="boton" id="eqSincronizar">Sincronizar ahora</button>
-      </div>
-    </div>
-  </section>
-</main>
+    </form>
+  </div>
+</dialog>
 
 <div id="cajon"></div>
-<div class="aviso-flotante" id="avisoFlotante"></div>
+<div class="aviso-flotante" id="avisoFlotante" role="status" aria-live="polite"></div>
 
 <script>
 const ICONOS = {
-  lupa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>',
-  charla: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
-  lista: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
-  web: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
-  mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>',
-  tel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
-  texto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 4h9l4 4v12H6z"/><path d="M9 12h7M9 16h5"/></svg>',
-  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="m5 12 5 5 9-10"/></svg>',
-  cerrar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
-  reloj: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
-  equipo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14a5 5 0 0 1 5 5"/></svg>',
+  inicio: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+  lupa: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>',
+  charla: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+  lista: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+  web: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
+  mail: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>',
+  tel: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
+  texto: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 4h9l4 4v12H6z"/><path d="M9 12h7M9 16h5"/></svg>',
+  check: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m5 12 5 5 9-10"/></svg>',
+  cerrar: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  reloj: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  equipo: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14a5 5 0 0 1 5 5"/></svg>',
+  prospectos: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  agenda: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+  capacidad: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>',
+  cotizador: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h8M8 14h2M14 14h2M8 18h2M14 18h2"/></svg>',
+  metricas: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>',
+  usuario: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2"/></svg>',
+  menu: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>',
+  mas: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>',
 };
+
 const ETAPAS = ["respondido", "boceto_enviado", "propuesta_enviada"];
 const PAIS = { ar: "Argentina", es: "España", us: "EE. UU." };
 const ESTADO = {
@@ -311,60 +1544,266 @@ const SUGERENCIAS = {
   es: ["alquiler vacacional", "abogados de extranjería", "promotoras inmobiliarias", "clínicas dentales", "inmobiliarias", "fisioterapia", "clínicas de estética", "gestorías"],
   us: ["immigration lawyer", "roofing contractor", "dentist", "med spa", "home remodeling", "real estate developer"],
 };
+const OPPORTUNITY_STATUSES = [
+  "registered", "qualified", "validated", "quoted",
+  "deposit_paid", "in_delivery", "delivered", "closed_lost", "on_hold",
+];
+const STATUS_LABELS = {
+  registered: "Registrado",
+  qualified: "Calificado",
+  validated: "Validado",
+  quoted: "Cotizado",
+  deposit_paid: "Seña paga",
+  in_delivery: "En entrega",
+  delivered: "Entregado",
+  closed_lost: "Perdido",
+  on_hold: "En pausa",
+};
+const VISTA_META = {
+  inicio: ["Prospección local", "Inicio"],
+  buscar: ["Prospección local", "Buscar negocios"],
+  contactar: ["Prospección local", "Contactar"],
+  leads: ["Prospección local", "Leads locales"],
+  prospectos: ["Panel compartido (D1)", "Prospectos"],
+  agenda: ["Panel compartido (D1)", "Agenda"],
+  capacidad: ["Panel compartido (D1)", "Capacidad"],
+  cotizador: ["Panel compartido (D1)", "Cotizador"],
+  metricas: ["Panel compartido (D1)", "Métricas"],
+  equipo: ["Panel compartido (D1)", "Equipo"],
+};
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const api = async (ruta, datos) => {
-  const r = await fetch(ruta, datos ? { method: "POST", body: JSON.stringify(datos) } : undefined);
+
+const api = async (ruta, datos, method) => {
+  const opts = datos !== undefined
+    ? { method: method || "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos) }
+    : undefined;
+  const r = await fetch(ruta, opts);
   return r.json();
 };
+
+const apiStatus = async (ruta, opts = {}) => {
+  try {
+    const r = await fetch(ruta, opts);
+    const data = await r.json().catch(() => ({ ok: false, error: `HTTP ${r.status}` }));
+    return { ok: r.ok, status: r.status, data };
+  } catch (err) {
+    return { ok: false, status: 503, data: { ok: false, offline: true, error: err?.message || "Sin conexión" } };
+  }
+};
+
 function iconos(raiz = document) {
-  raiz.querySelectorAll("[data-icono]").forEach((e) => { e.innerHTML = ICONOS[e.dataset.icono]; e.removeAttribute("data-icono"); });
+  raiz.querySelectorAll("[data-icono]").forEach((e) => {
+    e.innerHTML = ICONOS[e.dataset.icono] || "";
+    e.removeAttribute("data-icono");
+  });
 }
+
 function avisar(texto) {
-  const a = $("avisoFlotante"); a.textContent = texto; a.classList.add("ver");
-  clearTimeout(avisar.t); avisar.t = setTimeout(() => a.classList.remove("ver"), 2600);
+  const a = $("avisoFlotante");
+  a.textContent = texto;
+  a.classList.add("ver");
+  clearTimeout(avisar.t);
+  avisar.t = setTimeout(() => a.classList.remove("ver"), 2600);
 }
+
 const abrir = (url) => api("/api/abrir", { url });
 
-let estado = { relojes: [], busquedas: [], pendientes: {}, trabajo: {} };
+async function copiarTexto(texto) {
+  try {
+    await navigator.clipboard.writeText(texto);
+    return true;
+  } catch {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = texto;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}
+
+/* ───────── Estado global ───────── */
+let vistaActual = "inicio";
+let estado = { relojes: [], busquedas: [], pendientes: {}, trabajo: {}, equipo: {} };
+let equipoEstado = { configured: false, connected: false, user_id: "", outbox_count: 0, claimed_count: 0 };
 let paisBuscar = "es", cantidad = 20, paisContactar = null;
 
-/* ───────── Navegación ───────── */
+const panelState = {
+  opportunities: [],
+  bookings: [],
+  members: [],
+  allocations: [],
+  capacitySnapshot: null,
+  capacityEval: null,
+  metrics: null,
+  ownerScope: "mine_first",
+  expandedIds: new Set(),
+  loaded: { opps: false, bookings: false, cap: false, metrics: false },
+};
+
+/* Init dates & status filter */
+const todayIso = new Date().toISOString().slice(0, 10);
+if ($("cap-week-input")) $("cap-week-input").value = todayIso;
+if ($("q-asof")) $("q-asof").value = todayIso;
+(() => {
+  const sel = $("opp-status-filter");
+  if (!sel) return;
+  for (const st of OPPORTUNITY_STATUSES) {
+    const opt = document.createElement("option");
+    opt.value = st;
+    opt.textContent = STATUS_LABELS[st] || st;
+    sel.appendChild(opt);
+  }
+})();
+
+/* ───────── Navegación & Sidebar responsive ───────── */
+function closeMobileSidebar() {
+  $("tp-sidebar")?.classList.remove("is-open");
+  $("tp-overlay")?.classList.remove("is-open");
+}
+$("tp-menu-btn")?.addEventListener("click", () => {
+  $("tp-sidebar")?.classList.add("is-open");
+  $("tp-overlay")?.classList.add("is-open");
+});
+$("tp-sidebar-close")?.addEventListener("click", closeMobileSidebar);
+$("tp-overlay")?.addEventListener("click", closeMobileSidebar);
+
 function irA(vista) {
-  document.querySelectorAll("nav .ir").forEach((b) => b.classList.toggle("activo", b.dataset.vista === vista));
-  document.querySelectorAll(".vista").forEach((v) => v.hidden = v.id !== "vista-" + vista);
-  if (vista === "contactar") cargarCola();
-  if (vista === "leads") cargarLeads();
-  if (vista === "equipo") cargarEquipo(true);
+  vistaActual = VISTA_META[vista] ? vista : "inicio";
+  document.querySelectorAll("nav .ir").forEach((b) => b.classList.toggle("activo", b.dataset.vista === vistaActual));
+  document.querySelectorAll(".vista").forEach((v) => { v.hidden = v.id !== "vista-" + vistaActual; });
+  const [grp, title] = VISTA_META[vistaActual];
+  $("tp-breadcrumb-group").textContent = grp;
+  $("tp-breadcrumb").textContent = title;
+  closeMobileSidebar();
+
+  if (vistaActual === "contactar") cargarCola();
+  if (vistaActual === "leads") cargarLeads();
+  if (vistaActual === "equipo") cargarEquipo(true);
+  if (vistaActual === "prospectos") cargarRemotoProspectos();
+  if (vistaActual === "agenda") cargarRemotoAgenda();
+  if (vistaActual === "capacidad") cargarRemotoCapacidad();
+  if (vistaActual === "cotizador") verificarEstadoCotizador();
+  if (vistaActual === "metricas") cargarRemotoMetricas();
 }
 document.querySelectorAll("nav .ir").forEach((b) => b.onclick = () => irA(b.dataset.vista));
 $("badgeEquipo").onclick = () => irA("equipo");
+$("inicioBtnBuscar").onclick = () => irA("buscar");
+$("inicioBtnContactar").onclick = () => irA("contactar");
 
-/* ───────── Estado general ───────── */
+/* ───────── Estado general & Inicio ───────── */
 async function refrescar() {
   estado = await api("/api/inicio");
-  pintarRelojes(); pintarPaises(); pintarBusquedas(); pintarTrabajo();
-  const total = Object.values(estado.pendientes).reduce((a, b) => a + b, 0);
-  $("cuentaPendientes").hidden = !total; $("cuentaPendientes").textContent = total;
+  if (estado.equipo && !equipoEstado.connected) {
+    pintarUsuarioSidebar(estado.equipo);
+  }
+  pintarRelojes();
+  pintarInicio();
+  pintarPaises();
+  pintarBusquedas();
+  pintarTrabajo();
+  const total = Object.values(estado.pendientes || {}).reduce((a, b) => a + b, 0);
+  $("cuentaPendientes").hidden = !total;
+  $("cuentaPendientes").textContent = total;
   cargarEquipo(false);
 }
-const reloj = (p) => estado.relojes.find((r) => r.pais === p) || {};
+
+function pintarUsuarioSidebar(eq) {
+  if (!eq) return;
+  const uid = (eq.user_id || "").trim();
+  $("sidebarSaludo").textContent = uid ? `Hola, ${uid}` : "Hola, equipo";
+  $("sidebarSubtitulo").textContent = eq.connected
+    ? "Panel D1 conectado"
+    : (eq.configured ? "Configurado (sin conexión)" : "Solo prospección local");
+  $("topbarAvatar").textContent = (uid || "E").slice(0, 1).toUpperCase();
+  $("topbarAvatar").title = uid || "Equipo";
+  const pill = $("topbarLivePill");
+  if (eq.connected) {
+    pill.className = "tp-live-pill is-online";
+    pill.textContent = `D1 conectado · ${uid || "equipo"}`;
+  } else if (eq.configured) {
+    pill.className = "tp-live-pill is-warn";
+    pill.textContent = "D1 sin conexión";
+  } else {
+    pill.className = "tp-live-pill";
+    pill.textContent = "Modo local";
+  }
+}
 
 function pintarRelojes() {
-  $("relojes").innerHTML = estado.relojes.map((r) => `
+  $("relojes").innerHTML = (estado.relojes || []).map((r) => `
     <div class="reloj" title="${r.en_ventana ? "Horario de oficina allá" : "Fuera de horario: " + esc(r.proxima)}">
       <span class="punto ${r.en_ventana ? "ok" : ""}"></span><small>${esc(r.nombre)}</small><b>${esc(r.hora)}</b>
     </div>`).join("");
 }
 
+function tarjetaBusquedaHTML(b) {
+  return `
+    <div class="busqueda">
+      <div><b>${esc(b.nicho)}</b><div class="sub">${PAIS[b.pais]} · ${esc((b.ultima || "").slice(0, 10).split("-").reverse().join("/"))}</div></div>
+      <div class="datos"><span><strong>${b.utiles}</strong> útiles de ${b.total}</span><span><strong>${b.por_contactar}</strong> por contactar</span><span><strong>${b.contactados}</strong> contactados</span>${b.respondieron ? `<span><strong>${b.respondieron}</strong> respondieron</span>` : ""}</div>
+      <div class="acciones">
+        ${b.por_contactar ? `<button type="button" class="boton chico primario" data-contactar="${b.pais}">Contactar</button>` : ""}
+        <button type="button" class="boton chico" data-repetir="${esc(b.pais)}|${esc(b.nicho)}">Buscar más</button>
+        <button type="button" class="boton chico" data-ver="${esc(b.pais)}|${esc(b.nicho)}">Ver leads</button>
+      </div>
+    </div>`;
+}
+
+function bindBusquedasAcciones(el) {
+  if (!el) return;
+  el.onclick = (e) => {
+    const c = e.target.closest("[data-contactar]"), r = e.target.closest("[data-repetir]"), v = e.target.closest("[data-ver]");
+    if (c) { paisContactar = c.dataset.contactar; irA("contactar"); }
+    if (r) {
+      const [p, n] = r.dataset.repetir.split("|");
+      paisBuscar = p; irA("buscar"); pintarPaises(); $("rubro").value = n; $("zona").value = "";
+      $("rubro").focus(); window.scrollTo(0, 0); avisar("Revisá la búsqueda y tocá Buscar");
+    }
+    if (v) { const [p, n] = v.dataset.ver.split("|"); filtroLeads = { pais: p, nicho: n }; irA("leads"); }
+  };
+}
+
+function pintarInicio() {
+  const pend = estado.pendientes || {};
+  const totalPend = Object.values(pend).reduce((a, b) => a + b, 0);
+  $("inicioKpiPendientes").textContent = String(totalPend);
+  $("inicioKpiPendientesSub").textContent = `AR ${pend.ar || 0} · ES ${pend.es || 0} · US ${pend.us || 0}`;
+  const busqValidas = (estado.busquedas || []).filter((b) => b.nicho);
+  $("inicioKpiBusquedas").textContent = String(busqValidas.length);
+
+  $("inicioRelojes").innerHTML = (estado.relojes || []).map((r) => `
+    <div class="tp-mini-card">
+      <div style="display:flex;align-items:center;gap:8px;justify-content:space-between;">
+        <strong>${esc(r.nombre)}</strong>
+        <span class="chip ${r.en_ventana ? "ok" : "no"}">${r.en_ventana ? "En horario" : "Fuera de hora"}</span>
+      </div>
+      <div style="margin-top:6px;font:400 1.45rem/1.1 var(--tp-font-serif);color:var(--tp-slate);">${esc(r.hora)}</div>
+      <div class="sub" style="margin-top:4px;">${r.en_ventana ? `Ventana: ${esc(r.ventana)}` : `Próxima: ${esc(r.proxima)}`}</div>
+    </div>`).join("");
+
+  $("inicioBusquedas").innerHTML = busqValidas.slice(0, 6).map(tarjetaBusquedaHTML).join("")
+    || `<p class="sub">Todavía no hiciste ninguna búsqueda. Empezá desde <a href="#" id="linkPrimerBusq">Buscar</a>.</p>`;
+  $("linkPrimerBusq")?.addEventListener("click", (e) => { e.preventDefault(); irA("buscar"); });
+  bindBusquedasAcciones($("inicioBusquedas"));
+}
+
 /* ───────── Buscar ───────── */
 function pintarPaises() {
-  $("paisesBuscar").innerHTML = estado.relojes.map((r) => `
-    <button class="pais ${r.pais === paisBuscar ? "activo" : ""}" data-pais="${r.pais}">
+  $("paisesBuscar").innerHTML = (estado.relojes || []).map((r) => `
+    <button type="button" class="pais ${r.pais === paisBuscar ? "activo" : ""}" data-pais="${r.pais}">
       <b>${esc(r.nombre)}</b><small>Allá son las ${esc(r.hora)}</small>
     </button>`).join("");
-  $("sugerencias").innerHTML = SUGERENCIAS[paisBuscar].map((s) => `<option value="${esc(s)}">`).join("");
+  $("sugerencias").innerHTML = (SUGERENCIAS[paisBuscar] || []).map((s) => `<option value="${esc(s)}">`).join("");
 }
 $("paisesBuscar").onclick = (e) => {
   const b = e.target.closest(".pais"); if (!b) return;
@@ -396,7 +1835,7 @@ function pintarTrabajo() {
   if (t.activo) ocultoFin = false;
   $("tituloProgreso").textContent = `${t.consulta}`;
   const min = Math.max(0, Math.round((Date.now() / 1000 - t.inicio) / 60));
-  $("subProgreso").textContent = `${PAIS[t.pais]} · ${t.activo ? `hace ${min} min` : "terminó"}`;
+  $("subProgreso").textContent = `${PAIS[t.pais] || t.pais} · ${t.activo ? `hace ${min} min` : "terminó"}`;
   $("botonCancelar").hidden = !t.activo;
   $("pasos").innerHTML = (t.pasos || []).map((p, i) => {
     const clase = i < t.paso ? "hecho" : (i === t.paso && t.activo ? "actual" : "");
@@ -406,67 +1845,62 @@ function pintarTrabajo() {
   const abajo = reg.scrollTop + reg.clientHeight >= reg.scrollHeight - 10;
   reg.textContent = (t.lineas || []).slice(-60).join("\n") || "Arrancando…";
   if (abajo) reg.scrollTop = reg.scrollHeight;
-  $("resultado").hidden = !t.resultado; $("resultado").textContent = t.resultado || "";
-  $("resultado").style.color = t.error ? "var(--no)" : "";
+  $("resultado").hidden = !t.resultado;
+  $("resultado").textContent = t.resultado || "";
+  $("resultado").style.color = t.error ? "var(--tp-danger)" : "";
   $("accionesFin").hidden = t.activo;
 }
 
 function pintarBusquedas() {
-  const lista = estado.busquedas.filter((b) => b.nicho).slice(0, 12);
-  $("busquedas").innerHTML = lista.map((b) => `
-    <div class="busqueda">
-      <div><b>${esc(b.nicho)}</b><div class="sub">${PAIS[b.pais]} · ${esc((b.ultima || "").slice(0, 10).split("-").reverse().join("/"))}</div></div>
-      <div class="datos"><span><strong>${b.utiles}</strong> útiles de ${b.total}</span><span><strong>${b.por_contactar}</strong> por contactar</span><span><strong>${b.contactados}</strong> contactados</span>${b.respondieron ? `<span><strong>${b.respondieron}</strong> respondieron</span>` : ""}</div>
-      <div class="acciones">
-        ${b.por_contactar ? `<button class="boton chico primario" data-contactar="${b.pais}">Contactar</button>` : ""}
-        <button class="boton chico" data-repetir="${esc(b.pais)}|${esc(b.nicho)}">Buscar más</button>
-        <button class="boton chico" data-ver="${esc(b.pais)}|${esc(b.nicho)}">Ver leads</button>
-      </div>
-    </div>`).join("") || `<p class="sub">Todavía no hiciste ninguna búsqueda.</p>`;
+  const lista = (estado.busquedas || []).filter((b) => b.nicho).slice(0, 12);
+  $("busquedas").innerHTML = lista.map(tarjetaBusquedaHTML).join("") || `<p class="sub">Todavía no hiciste ninguna búsqueda.</p>`;
+  bindBusquedasAcciones($("busquedas"));
 }
-$("busquedas").onclick = (e) => {
-  const c = e.target.closest("[data-contactar]"), r = e.target.closest("[data-repetir]"), v = e.target.closest("[data-ver]");
-  if (c) { paisContactar = c.dataset.contactar; irA("contactar"); }
-  if (r) {
-    const [p, n] = r.dataset.repetir.split("|");
-    paisBuscar = p; pintarPaises(); $("rubro").value = n; $("zona").value = "";
-    $("rubro").focus(); window.scrollTo(0, 0); avisar("Revisá la búsqueda y tocá Buscar");
-  }
-  if (v) { const [p, n] = v.dataset.ver.split("|"); filtroLeads = { pais: p, nicho: n }; irA("leads"); }
-};
 
 /* ───────── Contactar ───────── */
 let colaPais = [], cola = [], posicion = 0, zonaFiltro = "", modoMail = false;
 const TIPO_TEL = {
-  verificado: ["ok", "WhatsApp publicado en su web"], movil: ["ok", "Móvil"],
-  fijo: ["no", "Fijo: puede no tener WhatsApp"], otro: ["gris", "Número sin confirmar"], sin_numero: ["no", "Sin número"],
+  verificado: ["ok", "WhatsApp publicado en su web"],
+  movil: ["ok", "Móvil"],
+  fijo: ["no", "Fijo: puede no tener WhatsApp"],
+  otro: ["gris", "Número sin confirmar"],
+  sin_numero: ["no", "Sin número"],
 };
+
 async function cargarCola() {
   if (!paisContactar) {
-    const conPendientes = Object.entries(estado.pendientes).sort((a, b) => b[1] - a[1])[0];
+    const conPendientes = Object.entries(estado.pendientes || {}).sort((a, b) => b[1] - a[1])[0];
     paisContactar = conPendientes && conPendientes[1] ? conPendientes[0] : "es";
   }
   $("paisesContactar").innerHTML = Object.keys(PAIS).map((p) => `
-    <button class="opcion ${p === paisContactar ? "activo" : ""}" data-pais="${p}">${PAIS[p]} · ${estado.pendientes[p] || 0}</button>`).join("");
+    <button type="button" class="opcion ${p === paisContactar ? "activo" : ""}" data-pais="${p}">${PAIS[p]} · ${(estado.pendientes || {})[p] || 0}</button>`).join("");
   colaPais = await api(`/api/cola?pais=${paisContactar}`);
-  zonaFiltro = ""; filtrarCola();
+  zonaFiltro = "";
+  filtrarCola();
 }
+
 function filtrarCola() {
   const zonas = new Map();
   for (const l of colaPais) {
-    const z = zonas.get(l.horario.zona) || { ...l.horario, n: 0 }; z.n++; zonas.set(l.horario.zona, z);
+    const z = zonas.get(l.horario.zona) || { ...l.horario, n: 0 };
+    z.n++;
+    zonas.set(l.horario.zona, z);
   }
-  const legal = paisContactar === "es" ? `<div class="aviso info">En España la ley pide contacto de a uno: personalizá cada mensaje y no mandes en tanda.</div>`
-    : paisContactar === "us" ? `<div class="aviso info">Revisá el idioma: si el negocio atiende en inglés, el mensaje en español no sirve.</div>` : "";
-  // Con una sola zona el selector no aporta nada; con varias (Miami y Texas, Península y Canarias) sí.
+  const legal = paisContactar === "es"
+    ? `<div class="aviso info">En España la ley pide contacto de a uno: personalizá cada mensaje y no mandes en tanda.</div>`
+    : paisContactar === "us"
+      ? `<div class="aviso info">Revisá el idioma: si el negocio atiende en inglés, el mensaje en español no sirve.</div>`
+      : "";
   $("avisoHorario").innerHTML = (zonas.size > 1 ? `<div class="opciones" style="margin-bottom:14px">
-      <button class="opcion ${!zonaFiltro ? "activo" : ""}" data-zona="">Todas las zonas · ${colaPais.length}</button>
-      ${[...zonas.values()].map((z) => `<button class="opcion ${zonaFiltro === z.zona ? "activo" : ""}" data-zona="${esc(z.zona)}"
+      <button type="button" class="opcion ${!zonaFiltro ? "activo" : ""}" data-zona="">Todas las zonas · ${colaPais.length}</button>
+      ${[...zonas.values()].map((z) => `<button type="button" class="opcion ${zonaFiltro === z.zona ? "activo" : ""}" data-zona="${esc(z.zona)}"
         title="Allá son las ${esc(z.hora_destino)}">${z.en_ventana ? "● " : ""}${esc(z.etiqueta)} · ${z.n}</button>`).join("")}
     </div>` : "") + legal;
   cola = colaPais.filter((l) => !zonaFiltro || l.horario.zona === zonaFiltro);
-  posicion = 0; pintarContacto();
+  posicion = 0;
+  pintarContacto();
 }
+
 $("avisoHorario").onclick = (e) => {
   const b = e.target.closest("[data-zona]"); if (!b) return;
   zonaFiltro = b.dataset.zona; filtrarCola();
@@ -480,7 +1914,8 @@ function pintarContacto() {
   const l = cola[posicion];
   if (!l) {
     $("contacto").innerHTML = `<div class="tarjeta vacio"><b>No hay mensajes listos en ${PAIS[paisContactar]}</b>
-      Hacé una búsqueda y la app los prepara.<div style="margin-top:18px"><button class="boton primario" onclick="irA('buscar')">Buscar negocios</button></div></div>`;
+      Hacé una búsqueda y la app los prepara.<div style="margin-top:18px"><button type="button" class="boton primario" id="btnVacioBuscar">Buscar negocios</button></div></div>`;
+    $("btnVacioBuscar")?.addEventListener("click", () => irA("buscar"));
     return;
   }
   const puedeWhatsapp = l.estado === "listo_whatsapp" && l.whatsapp;
@@ -488,10 +1923,13 @@ function pintarContacto() {
   const sinCanal = !l.whatsapp && !l.email;
   const [claseTel, textoTel] = TIPO_TEL[l.tipo_telefono] || TIPO_TEL.otro;
   const h = l.horario;
+
   $("contacto").innerHTML = `
-    <div class="aviso ${h.en_ventana ? "ok" : "no"}">${ICONOS.reloj}${h.en_ventana
-      ? `Allá (${esc(h.etiqueta)}) son las ${esc(h.hora_destino)}: buen momento para escribir.`
-      : `Allá (${esc(h.etiqueta)}) son las ${esc(h.hora_destino)}, fuera de horario. Mejor ${esc(h.proxima_arg)}.`}</div>
+    <div class="aviso ${h.en_ventana ? "ok" : "no"}">
+      <span style="display:flex;align-items:center;gap:10px;">${ICONOS.reloj}${h.en_ventana
+        ? `Allá (${esc(h.etiqueta)}) son las ${esc(h.hora_destino)}: buen momento para escribir.`
+        : `Allá (${esc(h.etiqueta)}) son las ${esc(h.hora_destino)}, fuera de horario. Mejor ${esc(h.proxima_arg)}.`}</span>
+    </div>
     <div class="contacto">
       <div class="tarjeta">
         <div class="encabezado-lead">
@@ -507,30 +1945,30 @@ function pintarContacto() {
             Buscalo en Maps y pegá su WhatsApp acá.
             <div class="acciones" style="margin-top:10px">
               <input type="text" id="numeroManual" placeholder="Ej.: 11 5064-6564" style="flex:1;min-width:160px">
-              <button class="boton primario" id="guardarNumero">Guardar número</button>
-              <button class="boton" id="buscarMaps">${ICONOS.web}Buscar en Maps</button>
+              <button type="button" class="boton primario" id="guardarNumero">Guardar número</button>
+              <button type="button" class="boton" id="buscarMaps">${ICONOS.web}Buscar en Maps</button>
             </div></div>` : ""}
         <div id="avisoRemotoSlot"></div>
         <div class="acciones" style="margin-top:16px">
-          ${porWhatsapp ? `<button class="boton primario grande" id="abrirCanal">${ICONOS.charla}Abrir en WhatsApp</button>` : ""}
-          ${!porWhatsapp && l.email ? `<button class="boton primario grande" id="abrirCanal">${ICONOS.mail}Abrir en Gmail</button>` : ""}
-          ${puedeWhatsapp && l.email ? `<button class="boton" id="cambiarCanal">${modoMail ? `${ICONOS.charla}Mejor por WhatsApp` : `${ICONOS.mail}Mandar por mail`}</button>` : ""}
-          ${l.url ? `<button class="boton" id="verWeb">${ICONOS.web}Ver su web</button>` : ""}
+          ${porWhatsapp ? `<button type="button" class="boton primario grande" id="abrirCanal">${ICONOS.charla}Abrir en WhatsApp</button>` : ""}
+          ${!porWhatsapp && l.email ? `<button type="button" class="boton primario grande" id="abrirCanal">${ICONOS.mail}Abrir en Gmail</button>` : ""}
+          ${puedeWhatsapp && l.email ? `<button type="button" class="boton" id="cambiarCanal">${modoMail ? `${ICONOS.charla}Mejor por WhatsApp` : `${ICONOS.mail}Mandar por mail`}</button>` : ""}
+          ${l.url ? `<button type="button" class="boton" id="verWeb">${ICONOS.web}Ver su web</button>` : ""}
         </div>
         <div class="pregunta" id="pregunta" hidden>
           <p>¿Lo mandaste?</p>
           <div class="acciones">
-            <button class="boton primario" data-marcar="${porWhatsapp ? "enviado_whatsapp" : "enviado_mail"}">Sí, enviado</button>
-            ${porWhatsapp ? `<button class="boton" data-marcar="sin_whatsapp">No tiene WhatsApp</button>` : ""}
-            <button class="boton" id="todaviaNo">Todavía no</button>
+            <button type="button" class="boton primario" data-marcar="${porWhatsapp ? "enviado_whatsapp" : "enviado_mail"}">Sí, enviado</button>
+            ${porWhatsapp ? `<button type="button" class="boton" data-marcar="sin_whatsapp">No tiene WhatsApp</button>` : ""}
+            <button type="button" class="boton" id="todaviaNo">Todavía no</button>
           </div>
         </div>
         <div class="navegar">
           <span>${posicion + 1} de ${cola.length}</span>
           <div class="acciones">
-            <button class="boton chico peligro" data-marcar="descartar">No me interesa</button>
-            <button class="boton chico" id="anterior" ${posicion === 0 ? "disabled" : ""}>Anterior</button>
-            <button class="boton chico" id="siguiente">Saltear</button>
+            <button type="button" class="boton chico peligro" data-marcar="descartar">No me interesa</button>
+            <button type="button" class="boton chico" id="anterior" ${posicion === 0 ? "disabled" : ""}>Anterior</button>
+            <button type="button" class="boton chico" id="siguiente">Saltear</button>
           </div>
         </div>
       </div>
@@ -538,15 +1976,16 @@ function pintarContacto() {
         <b>Por qué escribirle</b>
         <div class="sub" style="margin:4px 0 14px">${l.tiene_web ? `Su web tiene un score de ${l.score ?? "?"}/100 (más alto, más problemas)` : "No tiene web propia"} · potencial ${l.potencial}/100</div>
         ${l.captura ? `<img src="/api/captura?pais=${l.pais}&id=${encodeURIComponent(l.id)}" alt="Captura de su web con los problemas marcados"
-            style="width:100%;border-radius:12px;border:1px solid var(--linea);margin-bottom:8px">
-          <button class="boton chico" id="copiarCaptura" style="margin-bottom:14px">Copiar captura</button>` : ""}
+            style="width:100%;border-radius:12px;border:1px solid var(--tp-line);margin-bottom:8px">
+          <button type="button" class="boton chico" id="copiarCaptura" style="margin-bottom:14px">Copiar captura</button>` : ""}
         <div class="por-que">${l.hallazgos.slice(0, 3).map((x) => `<div class="hallazgo"><b>${esc(x.titulo)}</b><span>${esc(x.argumento)}</span></div>`).join("")
           || `<div class="hallazgo"><b>Sin web</b><span>Lo encuentran en Maps pero no tienen dónde ver más.</span></div>`}</div>
-        <h4 style="margin:18px 0 6px;font-size:14px;color:var(--suave)">Contacto</h4>
+        <h4 style="margin:18px 0 6px;font-size:13px;color:var(--tp-muted);text-transform:uppercase;letter-spacing:0.08em">Contacto</h4>
         <div class="sub">${esc(l.email || "Sin mail")}<br>${esc(l.telefono || "Sin teléfono")}</div>
         ${l.whatsapp ? `<span class="chip ${claseTel}" style="margin-top:8px">${textoTel}</span>` : ""}
       </div>
     </div>`;
+
   const c = $("contacto");
   const copiarCaptura = async () => {
     const r = await api("/api/copiar_captura", { pais: l.pais, id: l.id });
@@ -566,8 +2005,8 @@ function pintarContacto() {
           slot.innerHTML = `<div class="aviso no" style="margin-top:14px;display:block">
             <b>Ya contactado por ${esc(quien)}</b>${chk.match?.status ? ` (${esc(chk.match.status)})` : ""}. No se abrió el chat para no duplicar.
             <div class="acciones" style="margin-top:10px">
-              <button class="boton chico" id="remotoSiguiente">Pasar al siguiente</button>
-              <button class="boton chico peligro" data-marcar="descartar">Marcar descartado</button>
+              <button type="button" class="boton chico" id="remotoSiguiente">Pasar al siguiente</button>
+              <button type="button" class="boton chico peligro" data-marcar="descartar">Marcar descartado</button>
             </div></div>`;
           slot.querySelector("#remotoSiguiente")?.addEventListener("click", () => { posicion++; modoMail = false; pintarContacto(); });
           slot.querySelector("[data-marcar]")?.addEventListener("click", () => marcar(l, "descartar", "Ya contactado por el equipo"));
@@ -592,7 +2031,8 @@ function pintarContacto() {
     const r = await api("/api/marcar", { pais: l.pais, id: l.id, accion: "fijar_whatsapp", texto: $("numeroManual").value });
     if (!r.ok) return avisar(r.mensaje);
     cola[posicion] = await api(`/api/lead?pais=${l.pais}&id=${encodeURIComponent(l.id)}`);
-    avisar("Número guardado"); pintarContacto();
+    avisar("Número guardado");
+    pintarContacto();
   });
   c.querySelector("#cambiarCanal")?.addEventListener("click", () => { modoMail = !modoMail; pintarContacto(); });
   c.querySelector("#copiarCaptura")?.addEventListener("click", copiarCaptura);
@@ -610,17 +2050,30 @@ function pintarContacto() {
 async function marcar(l, accion, nota = "", extra = {}) {
   const r = await api("/api/marcar", { pais: l.pais, id: l.id, accion, nota, ...extra });
   if (!r.ok) return avisar(r.mensaje);
-  avisar({ enviado_whatsapp: "Anotado como enviado", enviado_mail: "Anotado como enviado", sin_whatsapp: "Anotado: sin WhatsApp",
-           descartar: "Descartado", respondio: "Anotado: respondió", baja: "Anotado: no le interesa",
-           boceto_enviado: "Anotado: boceto enviado", propuesta_enviada: "Anotado: propuesta enviada" }[accion]);
+  avisar({
+    enviado_whatsapp: "Anotado como enviado",
+    enviado_mail: "Anotado como enviado",
+    sin_whatsapp: "Anotado: sin WhatsApp",
+    descartar: "Descartado",
+    respondio: "Anotado: respondió",
+    baja: "Anotado: no le interesa",
+    boceto_enviado: "Anotado: boceto enviado",
+    propuesta_enviada: "Anotado: propuesta enviada",
+  }[accion] || "Actualizado");
   if (document.querySelector("#vista-contactar:not([hidden])")) {
     colaPais = colaPais.filter((x) => x.id !== l.id);
-    cola.splice(posicion, 1); modoMail = false; pintarContacto(); refrescar();
+    cola.splice(posicion, 1);
+    modoMail = false;
+    pintarContacto();
+    refrescar();
+  }
+  if (equipoEstado.connected && (accion.startsWith("enviado") || ETAPAS.includes(accion))) {
+    cargarRemotoProspectos(true);
   }
   return true;
 }
 
-/* ───────── Leads ───────── */
+/* ───────── Leads locales ───────── */
 let leads = [], filtroLeads = {}, orden = { campo: "potencial", desc: true }, limite = 150;
 async function cargarLeads() {
   leads = await api("/api/leads");
@@ -649,7 +2102,8 @@ function pintarLeads() {
     && (!q || [l.nombre, l.email, l.telefono, l.id].some((v) => String(v ?? "").toLowerCase().includes(q))));
   lista.sort((a, b) => {
     const x = a[orden.campo] ?? -1, y = b[orden.campo] ?? -1;
-    const r = typeof x === "string" ? x.localeCompare(y) : x - y; return orden.desc ? -r : r;
+    const r = typeof x === "string" ? x.localeCompare(y) : x - y;
+    return orden.desc ? -r : r;
   });
   $("resumenLeads").textContent = `${lista.length} leads (sin contar descartados) · ${lista.filter((l) => l.email).length} con mail · ${lista.filter((l) => l.telefono).length} con teléfono`;
   $("filas").innerHTML = lista.slice(0, limite).map((l) => `
@@ -671,16 +2125,16 @@ function pintarLeads() {
 ["fPais", "fEstado", "fNicho"].forEach((id) => $(id).onchange = () => { limite = 150; pintarLeads(); });
 $("fTexto").oninput = () => { limite = 150; pintarLeads(); };
 $("mas").onclick = () => { limite += 150; pintarLeads(); };
-document.querySelector("thead").onclick = (e) => {
+document.querySelector("#vista-leads thead").onclick = (e) => {
   const c = e.target.closest("th")?.dataset.orden; if (!c) return;
-  orden = { campo: c, desc: orden.campo === c ? !orden.desc : !["nombre", "pais"].includes(c) }; pintarLeads();
+  orden = { campo: c, desc: orden.campo === c ? !orden.desc : !["nombre", "pais"].includes(c) };
+  pintarLeads();
 };
 $("filas").onclick = (e) => { const tr = e.target.closest("tr.fila"); if (tr) abrirCajon(tr.dataset.pais, tr.dataset.id); };
 
 async function abrirCajon(pais, id) {
   const l = await api(`/api/lead?pais=${pais}&id=${encodeURIComponent(id)}`);
   const contactado = ["enviado", "enviado_whatsapp", ...ETAPAS, "baja"].includes(l.estado);
-  // El paso siguiente del embudo según dónde está: una sola pregunta por vez.
   const paso = {
     enviado: ["¿Contestó?", "respondio", "Respondió"],
     enviado_whatsapp: ["¿Contestó?", "respondio", "Respondió"],
@@ -689,33 +2143,33 @@ async function abrirCajon(pais, id) {
     propuesta_enviada: ["¿Cómo sigue?", null, null],
   }[l.estado];
   $("cajon").innerHTML = `<div class="velo"></div><div class="cajon">
-    <button class="cerrar" title="Cerrar">${ICONOS.cerrar}</button>
+    <button type="button" class="cerrar" title="Cerrar">${ICONOS.cerrar}</button>
     <h3>${esc(l.nombre)}</h3>
     <div class="sub">${PAIS[pais]} · ${esc(l.nicho || "")}</div>
     <div style="margin:10px 0"><span class="chip gris">${esc(ESTADO[l.estado] || l.estado)}</span>
       ${l.enviado_el ? `<span class="sub"> · contactado el ${esc(l.enviado_el.slice(0, 10).split("-").reverse().join("/"))}</span>` : ""}</div>
     ${l.motivo_descarte ? `<p class="sub">${esc(l.motivo_descarte)}</p>` : ""}
     <div class="acciones">
-      ${l.url ? `<button class="boton chico" data-abrir="${esc(l.url)}">${ICONOS.web}Ver web</button>` : ""}
-      ${l.whatsapp ? `<button class="boton chico" data-abrir="https://wa.me/${l.whatsapp}">${ICONOS.charla}WhatsApp</button>` : ""}
+      ${l.url ? `<button type="button" class="boton chico" data-abrir="${esc(l.url)}">${ICONOS.web}Ver web</button>` : ""}
+      ${l.whatsapp ? `<button type="button" class="boton chico" data-abrir="https://wa.me/${l.whatsapp}">${ICONOS.charla}WhatsApp</button>` : ""}
     </div>
-    ${contactado ? `<h4>Embudo</h4><div class="pasos-embudo">${["Contactado", "Respondió", "Boceto", "Propuesta"].map((n, i) => {
+    ${contactado ? `<h4>Embudo</h4><div class="acciones">${["Contactado", "Respondió", "Boceto", "Propuesta"].map((n, i) => {
         const hecho = l.estado !== "baja" && i <= ETAPAS.indexOf(l.estado) + 1;
-        return `<span class="chip ${hecho ? "ok" : "gris"}" style="${hecho ? "" : "opacity:.55"}">${n}</span>`; }).join(" ")}
+        return `<span class="chip ${hecho ? "ok" : "gris"}" style="${hecho ? "" : "opacity:.55"}">${n}</span>`; }).join("")}
         ${l.estado === "baja" ? `<span class="chip no">No le interesa</span>` : ""}</div>` : ""}
     ${paso ? `<h4>${paso[0]}</h4>
       <input type="text" id="notaRespuesta" placeholder="Nota para acordarte (opcional)" style="margin-bottom:10px">
       <div class="acciones">
-      ${paso[1] ? `<button class="boton chico primario" data-marcar="${paso[1]}">${paso[2]}</button>` : ""}
-      <button class="boton chico" data-marcar="baja">No le interesa</button></div>` : ""}
+      ${paso[1] ? `<button type="button" class="boton chico primario" data-marcar="${paso[1]}">${paso[2]}</button>` : ""}
+      <button type="button" class="boton chico" data-marcar="baja">No le interesa</button></div>` : ""}
     ${l.nota ? `<h4>Notas</h4><div class="borrador">${esc(l.nota)}</div>` : ""}
     <h4>Contacto</h4>
     <div>${esc(l.email || "Sin mail")}<br>${esc(l.telefono || "Sin teléfono")}${l.direccion ? `<br><span class="sub">${esc(l.direccion)}</span>` : ""}</div>
     ${l.mensaje ? `<h4>Mensaje${l.asunto ? " · " + esc(l.asunto) : ""}</h4><div class="borrador">${esc(l.mensaje)}</div>` : ""}
     ${l.hallazgos.length ? `<h4>Qué encontró en su web</h4>${l.hallazgos.map((h) => `<div class="hallazgo" style="margin-bottom:8px"><b>${esc(h.titulo)}</b><span>${esc(h.argumento)}</span></div>`).join("")}` : ""}
-    ${l.estado !== "descartado" && !contactado ? `<div style="margin-top:22px"><button class="boton chico peligro" data-marcar="descartar">Descartar</button></div>` : ""}
+    ${l.estado !== "descartado" && !contactado ? `<div style="margin-top:22px"><button type="button" class="boton chico peligro" data-marcar="descartar">Descartar</button></div>` : ""}
   </div>`;
-  const cerrar = () => $("cajon").innerHTML = "";
+  const cerrar = () => { $("cajon").innerHTML = ""; };
   $("cajon").querySelector(".velo").onclick = cerrar;
   $("cajon").querySelector(".cerrar").onclick = cerrar;
   $("cajon").querySelectorAll("[data-abrir]").forEach((b) => b.onclick = () => abrir(b.dataset.abrir));
@@ -725,14 +2179,988 @@ async function abrirCajon(pais, id) {
 }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("cajon").innerHTML = ""; });
 
-/* ───────── Equipo ───────── */
+/* ───────── Panel compartido: Helpers comunes ───────── */
+function renderOfflineNotice(containerId, res, retryFn) {
+  const el = $(containerId);
+  if (!el) return;
+  if (!res || res.ok) {
+    el.innerHTML = "";
+    return;
+  }
+  const msg = res.data?.error || res.data?.message || "El panel compartido no está disponible.";
+  const notConfigured = !equipoEstado.configured || msg === "Equipo no configurado";
+  el.innerHTML = `<div class="tp-notice tp-notice-warn">
+    <span><strong>${notConfigured ? "Panel sin configurar:" : "Sin conexión con el panel:"}</strong> ${esc(msg)}</span>
+    <div class="acciones">
+      <button type="button" class="tp-btn-secondary tp-btn-sm" data-retry>Reintentar</button>
+      <button type="button" class="tp-btn-primary tp-btn-sm" data-go-equipo>Configurar en Equipo</button>
+    </div>
+  </div>`;
+  el.querySelector("[data-go-equipo]").onclick = () => irA("equipo");
+  el.querySelector("[data-retry]").onclick = () => retryFn && retryFn();
+}
+
+function ownerNameOf(userId) {
+  if (!userId) return "Sin asignar";
+  const m = panelState.members.find((x) => x.id === userId);
+  return (m && m.display_name) || userId;
+}
+
+function viewerId() {
+  return (equipoEstado.user_id || "").trim() || null;
+}
+
+function isMineOpp(opp) {
+  const uid = viewerId();
+  if (!uid) return false;
+  return opp.mined_by_user_id === uid || opp.sales_owner_id === uid;
+}
+
+function ownerOfOpp(opp) {
+  return opp.mined_by_user_id || opp.sales_owner_id || null;
+}
+
+function normalizeDigits(raw) {
+  return String(raw || "").replace(/\D+/g, "");
+}
+
+function formatShortDate(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso).slice(0, 10);
+  return d.toLocaleDateString("es-AR", { day: "numeric", month: "short" });
+}
+
+function waHref(phone, normalized) {
+  const digits = normalizeDigits(normalized || phone);
+  return digits.length >= 8 ? `https://wa.me/${digits}` : null;
+}
+
+function sortMineFirst(list) {
+  const uid = viewerId();
+  return [...list].sort((a, b) => {
+    if (uid) {
+      const aMine = isMineOpp(a) ? 0 : 1;
+      const bMine = isMineOpp(b) ? 0 : 1;
+      if (aMine !== bMine) return aMine - bMine;
+    }
+    const aT = a.contacted_at || a.created_at || "";
+    const bT = b.contacted_at || b.created_at || "";
+    if (aT !== bT) return bT.localeCompare(aT);
+    return (b.created_at || "").localeCompare(a.created_at || "");
+  });
+}
+
+function createCell(text) {
+  const td = document.createElement("td");
+  td.textContent = text;
+  return td;
+}
+
+function populateMemberSelects() {
+  const sel = $("cap-owner-id");
+  if (!sel) return;
+  const prev = sel.value;
+  sel.innerHTML = "";
+  const list = panelState.members.length
+    ? panelState.members
+    : (viewerId() ? [{ id: viewerId(), display_name: viewerId() }] : [{ id: "felipe", display_name: "felipe" }]);
+  for (const m of list) {
+    const opt = document.createElement("option");
+    opt.value = m.id;
+    opt.textContent = m.display_name ? `${m.display_name} (${m.id})` : m.id;
+    sel.appendChild(opt);
+  }
+  if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
+  else if (viewerId() && [...sel.options].some((o) => o.value === viewerId())) sel.value = viewerId();
+}
+
+/* ───────── 5. PROSPECTOS (D1) ───────── */
+async function cargarRemotoProspectos(silent = false) {
+  if (!equipoEstado.configured && !equipoEstado.connected) {
+    renderOfflineNotice("prospectosOfflineNotice", { ok: false, data: { error: "Equipo no configurado" } }, () => cargarRemotoProspectos(false));
+    renderOpportunities();
+    return;
+  }
+  const res = await apiStatus("/api/remoto/opportunities");
+  if (res.ok && res.data) {
+    $("prospectosOfflineNotice").innerHTML = "";
+    panelState.opportunities = Array.isArray(res.data.opportunities) ? res.data.opportunities : [];
+    if (Array.isArray(res.data.teamMembers) && res.data.teamMembers.length) {
+      panelState.members = res.data.teamMembers;
+      populateMemberSelects();
+    }
+    panelState.loaded.opps = true;
+    populateRubroFilter();
+    renderOpportunities();
+  } else {
+    if (!silent) {
+      renderOfflineNotice("prospectosOfflineNotice", res, () => cargarRemotoProspectos(false));
+    }
+    renderOpportunities();
+  }
+}
+
+function populateRubroFilter() {
+  const sel = $("opp-rubro-filter");
+  if (!sel) return;
+  const prev = sel.value;
+  const rubros = Array.from(new Set(panelState.opportunities.map((o) => (o.rubro || "").trim()).filter(Boolean)))
+    .sort((a, b) => a.localeCompare(b, "es"));
+  sel.innerHTML = '<option value="">Todos los rubros</option>';
+  for (const r of rubros) {
+    const opt = document.createElement("option");
+    opt.value = r;
+    opt.textContent = r;
+    sel.appendChild(opt);
+  }
+  if (prev && rubros.includes(prev)) sel.value = prev;
+}
+
+function updateOpportunityKpis() {
+  const all = panelState.opportunities || [];
+  const mine = all.filter(isMineOpp).length;
+  const active = all.filter((o) => ["qualified", "validated", "quoted"].includes(o.status)).length;
+  const won = all.filter((o) => ["deposit_paid", "in_delivery", "delivered"].includes(o.status)).length;
+
+  $("kpi-mine").textContent = String(mine);
+  $("kpi-total").textContent = String(all.length);
+  $("kpi-active").textContent = String(active);
+  $("kpi-won").textContent = String(won);
+
+  const badge = $("nav-count-opps");
+  if (badge) {
+    badge.hidden = !(equipoEstado.connected || all.length > 0);
+    badge.textContent = String(all.length || equipoEstado.claimed_count || 0);
+  }
+  if ($("inicioKpiRemoto")) {
+    $("inicioKpiRemoto").textContent = equipoEstado.connected ? String(all.length || equipoEstado.claimed_count || 0) : "–";
+  }
+}
+
+function renderOpportunities() {
+  updateOpportunityKpis();
+  const listEl = $("panel-opps-list");
+  const countEl = $("opp-result-count");
+  if (!listEl) return;
+  listEl.innerHTML = "";
+
+  const searchRaw = ($("opp-search-input")?.value || "").trim().toLowerCase();
+  const searchDigits = normalizeDigits(searchRaw);
+  const rubroVal = ($("opp-rubro-filter")?.value || "").trim().toLowerCase();
+  const statusVal = $("opp-status-filter")?.value || "";
+  const referralVal = $("opp-referral-filter")?.value || "all";
+
+  const filtered = sortMineFirst(panelState.opportunities || []).filter((o) => {
+    if (referralVal === "direct" && o.is_referral) return false;
+    if (referralVal === "referral" && !o.is_referral) return false;
+    if (panelState.ownerScope === "mine_only" && !isMineOpp(o)) return false;
+    if (panelState.ownerScope === "others" && isMineOpp(o)) return false;
+    if (statusVal && o.status !== statusVal) return false;
+    if (rubroVal && (o.rubro || "").trim().toLowerCase() !== rubroVal) return false;
+    if (searchRaw) {
+      const hay = [o.company_name, o.contact_name || "", o.rubro || "", o.contact_phone || "", o.contact_email || ""]
+        .join(" ").toLowerCase();
+      const hitText = hay.includes(searchRaw);
+      const hitDigits = searchDigits.length >= 3 && (
+        normalizeDigits(o.phone_normalized).includes(searchDigits) ||
+        normalizeDigits(o.contact_phone).includes(searchDigits)
+      );
+      if (!hitText && !hitDigits) return false;
+    }
+    return true;
+  });
+
+  const mineShown = filtered.filter(isMineOpp).length;
+  if (countEl) {
+    countEl.textContent = `Mostrando ${filtered.length} prospecto${filtered.length === 1 ? "" : "s"} · ${mineShown} tuyo${mineShown === 1 ? "" : "s"}`;
+  }
+
+  if (filtered.length === 0) {
+    const li = document.createElement("li");
+    li.className = "tp-empty";
+    li.textContent = panelState.opportunities.length
+      ? "No hay prospectos con estos filtros."
+      : "No hay prospectos cargados todavía.";
+    listEl.appendChild(li);
+    return;
+  }
+
+  const memberOptions = panelState.members.length
+    ? panelState.members
+    : ["felipe", "simon", "mikeas"].map((id) => ({ id, display_name: id }));
+
+  for (const opp of filtered) {
+    const isOpen = panelState.expandedIds.has(opp.id);
+    const mine = isMineOpp(opp);
+    const ownerId = ownerOfOpp(opp);
+
+    const li = document.createElement("li");
+    li.className = "tp-entry";
+    const row = document.createElement("div");
+    row.className = `tp-row${isOpen ? " is-open" : ""}`;
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "tp-row-toggle";
+    toggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+
+    const ownerPill = document.createElement("span");
+    ownerPill.className = `tp-owner-pill ${mine ? "is-mine" : "is-team"}`;
+    ownerPill.textContent = mine ? "Tuyo" : ownerNameOf(ownerId);
+
+    const companyCol = document.createElement("div");
+    companyCol.className = "tp-company-col";
+    const titleStrong = document.createElement("strong");
+    titleStrong.textContent = opp.company_name;
+    const subSmall = document.createElement("small");
+    subSmall.textContent = [
+      opp.contact_name,
+      opp.origin_channel === "prospector" ? "Prospector" : opp.origin_channel,
+      opp.next_action,
+    ].filter(Boolean).join(" · ") || "Sin detalle adicional";
+    companyCol.append(titleStrong, subSmall);
+
+    const rubroCol = document.createElement("span");
+    rubroCol.className = "tp-rubro-chip";
+    rubroCol.textContent = opp.rubro || "Sin rubro";
+
+    const statusPill = document.createElement("span");
+    statusPill.className = `tp-status-pill st-${opp.status}`;
+    statusPill.textContent = STATUS_LABELS[opp.status] || opp.status;
+
+    const dateCol = document.createElement("span");
+    dateCol.className = "tp-date-col";
+    dateCol.textContent = formatShortDate(opp.contacted_at || opp.created_at);
+
+    const chevron = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    chevron.setAttribute("width", "18");
+    chevron.setAttribute("height", "18");
+    chevron.setAttribute("viewBox", "0 0 24 24");
+    chevron.setAttribute("fill", "none");
+    chevron.setAttribute("stroke", "currentColor");
+    chevron.setAttribute("stroke-width", "2");
+    chevron.classList.add("tp-chevron");
+    const chevPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    chevPath.setAttribute("d", "m6 9 6 6 6-6");
+    chevron.appendChild(chevPath);
+
+    toggle.append(ownerPill, companyCol, rubroCol, statusPill, dateCol, chevron);
+
+    const phoneBox = document.createElement("div");
+    phoneBox.className = "tp-row-phone-actions";
+    const phoneRaw = opp.contact_phone || opp.phone_normalized || "";
+    const href = waHref(opp.contact_phone, opp.phone_normalized);
+    if (phoneRaw) {
+      if (href) {
+        const waBtn = document.createElement("button");
+        waBtn.type = "button";
+        waBtn.className = "tp-btn-icon";
+        waBtn.style.color = "var(--tp-copper)";
+        waBtn.title = "Abrir en WhatsApp";
+        waBtn.textContent = opp.contact_phone || `+${opp.phone_normalized}`;
+        waBtn.addEventListener("click", () => abrir(href));
+        phoneBox.appendChild(waBtn);
+      } else {
+        const spanPhone = document.createElement("span");
+        spanPhone.className = "tp-phone-text";
+        spanPhone.textContent = phoneRaw;
+        phoneBox.appendChild(spanPhone);
+      }
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "tp-btn-icon";
+      copyBtn.textContent = "Copiar";
+      copyBtn.addEventListener("click", async () => {
+        const ok = await copiarTexto(opp.contact_phone || opp.phone_normalized || "");
+        avisar(ok ? "Teléfono copiado" : "No se pudo copiar");
+      });
+      phoneBox.appendChild(copyBtn);
+    } else {
+      const noPhone = document.createElement("span");
+      noPhone.style.fontSize = "0.78rem";
+      noPhone.style.color = "var(--tp-muted)";
+      noPhone.textContent = "Sin teléfono";
+      phoneBox.appendChild(noPhone);
+    }
+
+    row.append(toggle, phoneBox);
+
+    const detail = document.createElement("div");
+    detail.className = "tp-detail";
+    detail.hidden = !isOpen;
+    toggle.addEventListener("click", () => {
+      const openNow = !detail.hidden;
+      if (openNow) panelState.expandedIds.delete(opp.id);
+      else panelState.expandedIds.add(opp.id);
+      detail.hidden = openNow;
+      toggle.setAttribute("aria-expanded", openNow ? "false" : "true");
+      row.classList.toggle("is-open", !openNow);
+    });
+
+    const detailGrid = document.createElement("div");
+    detailGrid.className = "tp-detail-grid";
+
+    const editForm = document.createElement("form");
+    editForm.className = "tp-form-grid";
+
+    const fStatus = document.createElement("div");
+    fStatus.className = "tp-field";
+    const lStatus = document.createElement("label");
+    lStatus.textContent = "Estado";
+    const selStatus = document.createElement("select");
+    for (const st of OPPORTUNITY_STATUSES) {
+      const opt = document.createElement("option");
+      opt.value = st;
+      opt.textContent = STATUS_LABELS[st] || st;
+      opt.selected = opp.status === st;
+      selStatus.appendChild(opt);
+    }
+    fStatus.append(lStatus, selStatus);
+
+    const fOwner = document.createElement("div");
+    fOwner.className = "tp-field";
+    const lOwner = document.createElement("label");
+    lOwner.textContent = "Responsable";
+    const selOwner = document.createElement("select");
+    const emptyOpt = document.createElement("option");
+    emptyOpt.value = "";
+    emptyOpt.textContent = "-- Sin asignar --";
+    selOwner.appendChild(emptyOpt);
+    const knownIds = new Set(memberOptions.map((m) => m.id));
+    const currentOwner = ownerOfOpp(opp);
+    for (const m of memberOptions) {
+      const opt = document.createElement("option");
+      opt.value = m.id;
+      opt.textContent = m.display_name || m.id;
+      opt.selected = currentOwner === m.id;
+      selOwner.appendChild(opt);
+    }
+    if (currentOwner && !knownIds.has(currentOwner)) {
+      const extra = document.createElement("option");
+      extra.value = currentOwner;
+      extra.textContent = currentOwner;
+      extra.selected = true;
+      selOwner.appendChild(extra);
+    }
+    fOwner.append(lOwner, selOwner);
+
+    const fRubro = document.createElement("div");
+    fRubro.className = "tp-field";
+    const lRubro = document.createElement("label");
+    lRubro.textContent = "Rubro";
+    const inRubro = document.createElement("input");
+    inRubro.type = "text";
+    inRubro.value = opp.rubro || "";
+    inRubro.placeholder = "Ej. Inmobiliarias";
+    fRubro.append(lRubro, inRubro);
+
+    const fPhone = document.createElement("div");
+    fPhone.className = "tp-field";
+    const lPhone = document.createElement("label");
+    lPhone.textContent = "Teléfono";
+    const inPhone = document.createElement("input");
+    inPhone.type = "text";
+    inPhone.value = opp.contact_phone || "";
+    fPhone.append(lPhone, inPhone);
+
+    const fNext = document.createElement("div");
+    fNext.className = "tp-field is-wide";
+    const lNext = document.createElement("label");
+    lNext.textContent = "Próxima acción";
+    const inNext = document.createElement("input");
+    inNext.type = "text";
+    inNext.value = opp.next_action || "";
+    inNext.placeholder = "Ej. Llamar el martes por la mañana";
+    fNext.append(lNext, inNext);
+
+    const fNotes = document.createElement("div");
+    fNotes.className = "tp-field is-wide";
+    const lNotes = document.createElement("label");
+    lNotes.textContent = "Notas";
+    const inNotes = document.createElement("textarea");
+    inNotes.value = opp.notes || "";
+    fNotes.append(lNotes, inNotes);
+
+    const actRow = document.createElement("div");
+    actRow.className = "tp-detail-actions";
+    const quoteJump = document.createElement("button");
+    quoteJump.type = "button";
+    quoteJump.className = "tp-btn-secondary tp-btn-sm";
+    quoteJump.textContent = "Llevar a Cotizador";
+    quoteJump.addEventListener("click", () => {
+      if ($("q-opp-id")) $("q-opp-id").value = opp.id;
+      irA("cotizador");
+    });
+
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "submit";
+    saveBtn.className = "tp-btn-primary tp-btn-sm";
+    saveBtn.textContent = "Guardar cambios";
+    actRow.append(quoteJump, saveBtn);
+
+    editForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      saveBtn.disabled = true;
+      const res = await apiStatus("/api/remoto/opportunities", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: opp.id,
+          status: selStatus.value,
+          sales_owner_id: selOwner.value || null,
+          rubro: inRubro.value.trim() || null,
+          contact_phone: inPhone.value.trim() || null,
+          next_action: inNext.value.trim() || null,
+          notes: inNotes.value.trim() || null,
+        }),
+      });
+      saveBtn.disabled = false;
+      if (res.ok && res.data?.opportunity) {
+        const idx = panelState.opportunities.findIndex((x) => x.id === opp.id);
+        if (idx >= 0) panelState.opportunities[idx] = res.data.opportunity;
+        populateRubroFilter();
+        renderOpportunities();
+        avisar("Cambios guardados");
+      } else {
+        avisar(res.data?.message || res.data?.error || "Error al guardar");
+      }
+    });
+
+    editForm.append(fStatus, fOwner, fRubro, fPhone, fNext, fNotes, actRow);
+
+    const facts = document.createElement("dl");
+    facts.className = "tp-facts";
+    const addFact = (label, value, isMono = false, hrefLink = null) => {
+      if (!value) return;
+      const dt = document.createElement("dt");
+      dt.textContent = label;
+      const dd = document.createElement("dd");
+      if (isMono) dd.className = "tp-mono";
+      if (hrefLink) {
+        const a = document.createElement("a");
+        a.href = "#";
+        a.textContent = value;
+        a.addEventListener("click", (ev) => { ev.preventDefault(); abrir(hrefLink); });
+        dd.appendChild(a);
+      } else {
+        dd.textContent = value;
+      }
+      facts.append(dt, dd);
+    };
+
+    addFact("Minado por", opp.mined_by_user_id ? ownerNameOf(opp.mined_by_user_id) : "No especificado");
+    addFact("Origen → Canal", `${opp.origin_channel} → ${opp.response_channel}`);
+    addFact("Email", opp.contact_email);
+    addFact(
+      "Sitio / Recurso",
+      opp.first_seen_asset,
+      false,
+      opp.first_seen_asset && /^https?:\/\//i.test(opp.first_seen_asset) ? opp.first_seen_asset : null
+    );
+    addFact("Fecha de contacto", (opp.contacted_at || opp.created_at || "").slice(0, 16).replace("T", " "));
+    addFact("ID interno", opp.id, true);
+
+    detailGrid.append(editForm, facts);
+    detail.appendChild(detailGrid);
+    li.append(row, detail);
+    listEl.appendChild(li);
+  }
+}
+
+document.querySelectorAll("[data-owner-scope]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-owner-scope]").forEach((b) => b.setAttribute("aria-pressed", "false"));
+    btn.setAttribute("aria-pressed", "true");
+    panelState.ownerScope = btn.dataset.ownerScope || "mine_first";
+    renderOpportunities();
+  });
+});
+$("opp-search-input")?.addEventListener("input", renderOpportunities);
+$("opp-rubro-filter")?.addEventListener("change", renderOpportunities);
+$("opp-status-filter")?.addEventListener("change", renderOpportunities);
+$("opp-referral-filter")?.addEventListener("change", renderOpportunities);
+$("btn-refresh-opps")?.addEventListener("click", () => cargarRemotoProspectos(false));
+
+/* Modal Nuevo Prospecto */
+const newModal = $("new-opp-modal");
+const closeNewModal = () => newModal?.close();
+$("btn-open-new-opp")?.addEventListener("click", () => {
+  if ($("new-opp-status")) $("new-opp-status").textContent = "";
+  if ($("new-opp-claim-warning")) {
+    $("new-opp-claim-warning").style.display = "none";
+    $("new-opp-claim-warning").textContent = "";
+  }
+  newModal?.showModal();
+  $("new-opp-company")?.focus();
+});
+$("btn-close-new-opp")?.addEventListener("click", closeNewModal);
+$("btn-cancel-new-opp")?.addEventListener("click", closeNewModal);
+newModal?.addEventListener("click", (e) => { if (e.target === newModal) closeNewModal(); });
+
+$("new-opp-phone")?.addEventListener("blur", async (e) => {
+  const phone = (e.currentTarget?.value || "").trim();
+  const warnEl = $("new-opp-claim-warning");
+  if (!warnEl) return;
+  if (!phone || normalizeDigits(phone).length < 6) {
+    warnEl.style.display = "none";
+    warnEl.textContent = "";
+    return;
+  }
+  const res = await apiStatus(`/api/remoto/check?phone=${encodeURIComponent(phone)}`);
+  if (res.ok && res.data?.claimed && res.data?.match) {
+    const ownerLabel = res.data.match.owner_name || res.data.match.sales_owner_name || res.data.match.owner_id || "otro integrante del equipo";
+    warnEl.style.display = "block";
+    warnEl.textContent = `Aviso: este teléfono ya figura tomado para "${res.data.match.company_name}" (Responsable: ${ownerLabel}).`;
+  } else {
+    warnEl.style.display = "none";
+    warnEl.textContent = "";
+  }
+});
+
+$("panel-new-opp-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const fd = new FormData(form);
+  const statusEl = $("new-opp-status");
+  const warnEl = $("new-opp-claim-warning");
+  const res = await apiStatus("/api/remoto/opportunities", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(Object.fromEntries(fd.entries())),
+  });
+  const data = res.data || {};
+  if (res.status === 409 || data.errorCode === "PROSPECT_ALREADY_CLAIMED") {
+    const ownerLabel = data.existingOwnerName || data.existingOwnerId || "otro integrante del equipo";
+    const msg = data.message || `Este prospecto ya fue registrado por ${ownerLabel}.`;
+    if (warnEl) { warnEl.style.display = "block"; warnEl.textContent = msg; }
+    if (statusEl) statusEl.textContent = msg;
+    return;
+  }
+  if (res.ok && data.opportunity) {
+    if (warnEl) { warnEl.style.display = "none"; warnEl.textContent = ""; }
+    const idx = panelState.opportunities.findIndex((o) => o.id === data.opportunity.id);
+    if (idx >= 0) panelState.opportunities[idx] = data.opportunity;
+    else panelState.opportunities.unshift(data.opportunity);
+    populateRubroFilter();
+    renderOpportunities();
+    form.reset();
+    closeNewModal();
+    avisar(data.created ? "Prospecto registrado" : "Prospecto actualizado");
+  } else if (statusEl) {
+    statusEl.textContent = data.message || data.error || "Error al guardar.";
+  }
+});
+
+/* ───────── 6. AGENDA (D1) ───────── */
+async function cargarRemotoAgenda() {
+  if (!equipoEstado.configured && !equipoEstado.connected) {
+    renderOfflineNotice("agendaOfflineNotice", { ok: false, data: { error: "Equipo no configurado" } }, cargarRemotoAgenda);
+    renderBookings();
+    return;
+  }
+  const res = await apiStatus("/api/remoto/bookings");
+  if (res.ok && res.data) {
+    $("agendaOfflineNotice").innerHTML = "";
+    panelState.bookings = Array.isArray(res.data.bookings) ? res.data.bookings : [];
+    if (Array.isArray(res.data.members) && res.data.members.length) {
+      panelState.members = res.data.members;
+      populateMemberSelects();
+    }
+    panelState.loaded.bookings = true;
+    renderAgendaMembers();
+    renderBookings();
+  } else {
+    renderOfflineNotice("agendaOfflineNotice", res, cargarRemotoAgenda);
+    renderBookings();
+  }
+}
+$("btn-refresh-bookings")?.addEventListener("click", cargarRemotoAgenda);
+
+function renderAgendaMembers() {
+  const box = $("panel-agenda-members");
+  if (!box) return;
+  box.innerHTML = (panelState.members || []).map((m) => `
+    <div class="tp-mini-card">
+      <strong>${esc(m.display_name || m.id)}</strong> <span class="tp-mono" style="color:var(--tp-muted);">(${esc(m.id)})</span>
+      <div class="sub" style="margin-top:4px;">Cupo semanal: ${esc(m.weekly_meeting_quota ?? "-")} reuniones · ${esc(m.timezone || "")}</div>
+      <div class="tp-mono" style="margin-top:6px;color:var(--tp-copper);">${esc((m.specialties || []).join(", "))}</div>
+    </div>`).join("");
+}
+
+function renderBookings() {
+  const tbody = $("panel-bookings-tbody");
+  const navCount = $("nav-count-bookings");
+  const list = panelState.bookings || [];
+  if (navCount) {
+    navCount.hidden = !(equipoEstado.connected || list.length > 0);
+    navCount.textContent = String(list.length);
+  }
+  if (!tbody) return;
+  tbody.innerHTML = "";
+  if (list.length === 0) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 6;
+    td.style.color = "var(--tp-muted)";
+    td.textContent = "No hay turnos registrados.";
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+  for (const b of list) {
+    const tr = document.createElement("tr");
+    tr.append(
+      createCell(b.start_utc),
+      createCell(ownerNameOf(b.owner_id)),
+      createCell([b.client_name, b.client_email].filter(Boolean).join(" · ") || "-"),
+      createCell(`${b.meeting_type} (${b.specialty || "-"})`),
+      createCell(b.status)
+    );
+    const tdAct = document.createElement("td");
+    if (b.status === "confirmed" || b.status === "pending") {
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "tp-btn-secondary tp-btn-sm";
+      cancelBtn.textContent = "Cancelar y liberar";
+      cancelBtn.addEventListener("click", async () => {
+        cancelBtn.disabled = true;
+        const res = await apiStatus("/api/remoto/bookings", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ bookingId: b.id, action: "cancel", reason: "Cancelado desde Prospector" }),
+        });
+        cancelBtn.disabled = false;
+        if (res.ok && res.data?.booking) {
+          const idx = panelState.bookings.findIndex((x) => x.id === b.id);
+          if (idx >= 0) panelState.bookings[idx] = res.data.booking;
+          renderBookings();
+          avisar("Turno cancelado");
+        } else {
+          avisar(res.data?.message || res.data?.error || "Error al cancelar turno");
+        }
+      });
+      tdAct.appendChild(cancelBtn);
+    } else {
+      tdAct.textContent = "-";
+    }
+    tr.appendChild(tdAct);
+    tbody.appendChild(tr);
+  }
+}
+
+/* ───────── 7. CAPACIDAD (D1) ───────── */
+async function cargarRemotoCapacidad() {
+  populateMemberSelects();
+  if (!equipoEstado.configured && !equipoEstado.connected) {
+    renderOfflineNotice("capacidadOfflineNotice", { ok: false, data: { error: "Equipo no configurado" } }, cargarRemotoCapacidad);
+    renderCapacity({});
+    return;
+  }
+  const week = $("cap-week-input").value || todayIso;
+  const offerId = $("cap-offer-select").value || "web-inmobiliaria";
+  const material = $("cap-material-deposit").checked;
+  const res = await apiStatus(
+    `/api/remoto/capacity?week=${encodeURIComponent(week)}&offerId=${encodeURIComponent(offerId)}&materialAndDepositConfirmed=${material}`
+  );
+  if (res.ok && res.data) {
+    $("capacidadOfflineNotice").innerHTML = "";
+    panelState.allocations = res.data.allAllocations || [];
+    panelState.capacitySnapshot = res.data.snapshot || null;
+    panelState.capacityEval = res.data.evaluation || null;
+    panelState.loaded.cap = true;
+    renderCapacity(res.data);
+  } else {
+    renderOfflineNotice("capacidadOfflineNotice", res, cargarRemotoCapacidad);
+    renderCapacity({});
+  }
+}
+$("btn-refresh-cap")?.addEventListener("click", cargarRemotoCapacidad);
+
+function renderCapacity(capPayload) {
+  const alertBox = $("cap-alert-box");
+  const tbody = $("panel-cap-tbody");
+  const navCount = $("nav-count-cap");
+  const snap = capPayload.snapshot || panelState.capacitySnapshot;
+  const ev = capPayload.evaluation || panelState.capacityEval;
+
+  if (alertBox && snap && ev) {
+    alertBox.hidden = false;
+    const isBlocked = !ev.canCommitStart;
+    alertBox.className = isBlocked ? "tp-notice tp-notice-danger" : "tp-notice tp-notice-ok";
+    const blockerText = ev.blockingReasons && ev.blockingReasons.length > 0
+      ? ` Bloqueos: ${ev.blockingReasons.map((b) => b.message).join(" | ")}`
+      : " Cupo técnico disponible para comprometer inicio (con seña y material).";
+    alertBox.textContent = `Semana ${snap.weekStartIso}: Habilidad crítica restante ${snap.remainingCriticalHours}h/${snap.weeklyCriticalHours}h · Horas totales restantes ${snap.remainingTotalHours}h/${snap.weeklyTotalHours}h · Inicios ${snap.activeStartsInWeek}/${snap.maxConcurrentStartsPerWeek}.${blockerText}`;
+  } else if (alertBox) {
+    alertBox.hidden = true;
+  }
+
+  const rows = capPayload.allAllocations || panelState.allocations || [];
+  if (navCount) {
+    navCount.hidden = !(equipoEstado.connected || rows.length > 0);
+    navCount.textContent = String(rows.length);
+  }
+  if (!tbody) return;
+  tbody.innerHTML = "";
+  if (rows.length === 0) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 6;
+    td.style.color = "var(--tp-muted)";
+    td.textContent = "Sin asignaciones semanales registradas.";
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+  for (const alloc of rows) {
+    const tr = document.createElement("tr");
+    tr.append(
+      createCell(alloc.week_start_iso),
+      createCell(alloc.offer_id),
+      createCell(ownerNameOf(alloc.owner_id)),
+      createCell(`${alloc.allocated_total_hours}h / ${alloc.allocated_critical_hours}h`),
+      createCell(alloc.status)
+    );
+    const tdAct = document.createElement("td");
+    if (alloc.status === "reserved" || alloc.status === "in_progress") {
+      const relBtn = document.createElement("button");
+      relBtn.type = "button";
+      relBtn.className = "tp-btn-secondary tp-btn-sm";
+      relBtn.textContent = "Liberar";
+      relBtn.addEventListener("click", async () => {
+        relBtn.disabled = true;
+        const r = await apiStatus("/api/remoto/capacity", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "release", allocationId: alloc.id }),
+        });
+        relBtn.disabled = false;
+        if (r.ok) {
+          await cargarRemotoCapacidad();
+          avisar("Reserva liberada");
+        } else {
+          avisar(r.data?.message || r.data?.error || "No se pudo liberar");
+        }
+      });
+      tdAct.appendChild(relBtn);
+    } else {
+      tdAct.textContent = "-";
+    }
+    tr.appendChild(tdAct);
+    tbody.appendChild(tr);
+  }
+}
+
+$("cap-reserve-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msgEl = $("cap-reserve-msg");
+  const res = await apiStatus("/api/remoto/capacity", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      targetWeekDate: $("cap-week-input").value,
+      offerId: $("cap-offer-select").value,
+      ownerId: $("cap-owner-id").value,
+      opportunityId: $("cap-opp-id").value || undefined,
+      materialAndDepositConfirmed: $("cap-material-deposit").checked,
+    }),
+  });
+  const data = res.data || {};
+  if (res.ok) {
+    if (msgEl) msgEl.textContent = "Reserva semanal creada.";
+    await cargarRemotoCapacidad();
+    avisar("Inicio comprometido");
+  } else if (msgEl) {
+    const nextWeek = data.evaluation?.nextAvailableWeekStartIso;
+    msgEl.textContent = `${data.message || data.error || "No se pudo reservar."}${nextWeek ? ` Próxima semana libre: ${nextWeek}` : ""}`;
+  }
+});
+
+/* ───────── 8. COTIZADOR (D1) ───────── */
+function verificarEstadoCotizador() {
+  if (!equipoEstado.configured && !equipoEstado.connected) {
+    renderOfflineNotice("cotizadorOfflineNotice", { ok: false, data: { error: "Equipo no configurado" } }, verificarEstadoCotizador);
+  } else {
+    $("cotizadorOfflineNotice").innerHTML = "";
+  }
+}
+
+$("panel-quote-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const offerId = $("q-offer").value;
+  const qtyRaw = $("q-qty").value;
+  const qty = qtyRaw === "" ? undefined : Number(qtyRaw);
+  const payload = {
+    offerId,
+    opportunityId: $("q-opp-id").value || undefined,
+    propertyCount: offerId === "web-inmobiliaria" ? qty : undefined,
+    unitCount: offerId === "web-emprendimiento" ? qty : undefined,
+    loadingMode: $("q-loading").value || undefined,
+    sourceMaterial: $("q-material").value || undefined,
+    integrationType: $("q-integration").value || undefined,
+    integrationVerified: $("q-int-verified").checked,
+    hasInteractiveMap: $("q-map").checked,
+    interactiveMapVerified: $("q-map-verified").checked,
+    customScopeRequested: $("q-custom").checked,
+    requestedDiscountPercent: Number($("q-discount").value || 0),
+    requestedDeadlineDays: $("q-deadline").value ? Number($("q-deadline").value) : undefined,
+    asOfDate: $("q-asof").value || undefined,
+  };
+
+  const res = await apiStatus("/api/remoto/quote", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok && res.data?.offline) {
+    renderOfflineNotice("cotizadorOfflineNotice", res, verificarEstadoCotizador);
+  } else {
+    $("cotizadorOfflineNotice").innerHTML = "";
+  }
+  const data = res.data || {};
+  const out = $("panel-quote-output");
+  if (!out) return;
+  out.innerHTML = "";
+  const box = document.createElement("div");
+  box.style.display = "block";
+  const r = data.result;
+  if (!r) {
+    box.className = "tp-notice tp-notice-danger";
+    box.textContent = data.message || data.error || "No se pudo evaluar la cotización.";
+    out.appendChild(box);
+    return;
+  }
+  box.className = r.status === "quoted"
+    ? "tp-notice tp-notice-ok"
+    : r.status === "needs_info"
+      ? "tp-notice tp-notice-warn"
+      : "tp-notice tp-notice-danger";
+
+  const head = document.createElement("p");
+  head.style.fontWeight = "700";
+  head.style.margin = "0 0 8px";
+  head.textContent = `Estado: ${r.status} · Log: ${data.quoteLogId} · Versión: ${r.ruleVersion} (vigente hasta ${r.validUntil})`;
+  box.appendChild(head);
+
+  if (r.missing_fields && r.missing_fields.length > 0) {
+    const pMiss = document.createElement("p");
+    pMiss.style.margin = "4px 0";
+    pMiss.textContent = `Faltan datos obligatorios: ${r.missing_fields.join(", ")}`;
+    box.appendChild(pMiss);
+  }
+  if (r.escalation_reasons && r.escalation_reasons.length > 0) {
+    const ul = document.createElement("ul");
+    ul.style.margin = "6px 0";
+    for (const item of r.escalation_reasons) {
+      const li = document.createElement("li");
+      li.textContent = `[${item.code}] ${item.message}`;
+      ul.appendChild(li);
+    }
+    box.appendChild(ul);
+  }
+  if (r.quote) {
+    const pQuote = document.createElement("p");
+    pQuote.style.margin = "6px 0 0";
+    pQuote.textContent = `Total (${r.quote.currency}): ${r.quote.totalAmount} (Seña: ${r.quote.depositAmount} / Saldo: ${r.quote.balanceAmount}) · Esfuerzo estimado: ${r.quote.estimatedEffort.totalHours}h total / ${r.quote.estimatedEffort.criticalSkillHours}h crítica.`;
+    box.appendChild(pQuote);
+  }
+  out.appendChild(box);
+});
+
+/* ───────── 9. MÉTRICAS (D1) ───────── */
+async function cargarRemotoMetricas() {
+  if (!equipoEstado.configured && !equipoEstado.connected) {
+    renderOfflineNotice("metricasOfflineNotice", { ok: false, data: { error: "Equipo no configurado" } }, cargarRemotoMetricas);
+    renderMetrics(null);
+    return;
+  }
+  const p = $("sp-prospector").value || "0";
+  const g = $("sp-google").value || "0";
+  const m = $("sp-meta").value || "0";
+  const res = await apiStatus(
+    `/api/remoto/metrics?spend_prospector=${encodeURIComponent(p)}&spend_google_ads=${encodeURIComponent(g)}&spend_meta_ads=${encodeURIComponent(m)}`
+  );
+  if (res.ok && res.data?.metrics) {
+    $("metricasOfflineNotice").innerHTML = "";
+    panelState.metrics = res.data.metrics;
+    panelState.loaded.metrics = true;
+    renderMetrics(res.data.metrics);
+  } else {
+    renderOfflineNotice("metricasOfflineNotice", res, cargarRemotoMetricas);
+    renderMetrics(null);
+  }
+}
+$("btn-refresh-metrics")?.addEventListener("click", cargarRemotoMetricas);
+$("metrics-spend-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  await cargarRemotoMetricas();
+  avisar("Métricas actualizadas");
+});
+
+function renderMetrics(metrics) {
+  const tbody = $("panel-metrics-tbody");
+  if (!tbody) return;
+  tbody.innerHTML = "";
+  if (!metrics) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 9;
+    td.style.color = "var(--tp-muted)";
+    td.textContent = "Conectá el panel para ver las métricas por canal.";
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+  const rows = [...(metrics.coreChannels || [])];
+  if (metrics.otherNonReferral) rows.push(metrics.otherNonReferral);
+  if (metrics.referrals) rows.push(metrics.referrals);
+
+  for (const b of rows) {
+    const tr = document.createElement("tr");
+    if (b.isReferralBucket) tr.style.background = "var(--tp-warn-bg)";
+    tr.append(
+      createCell(b.label),
+      createCell(String(b.uniqueCompanies)),
+      createCell(String(b.decisionMakerConversations)),
+      createCell(String(b.proposalsCount)),
+      createCell(String(b.depositsCount)),
+      createCell(`${b.allocatedTotalHours}h`),
+      createCell(String(b.spendAmount)),
+      createCell(b.costPerOpportunity === null ? "-" : String(b.costPerOpportunity)),
+      createCell(b.expectedCostPerClient === null ? "-" : String(b.expectedCostPerClient))
+    );
+    tbody.appendChild(tr);
+  }
+}
+
+/* ───────── 10. EQUIPO ───────── */
 function pintarEquipoBadge(eq) {
   if (!eq) return;
+  equipoEstado = eq;
+  pintarUsuarioSidebar(eq);
+
   const punto = $("badgeEquipoPunto");
   const texto = $("badgeEquipoTexto");
   punto.className = "punto" + (eq.connected ? " ok" : (eq.configured || eq.outbox_count ? " aviso" : ""));
   const base = eq.connected ? `Equipo: ${eq.user_id || "conectado"}` : (eq.configured ? `Sin conexión (${eq.user_id || "equipo"})` : "Sin conectar");
   texto.textContent = eq.outbox_count ? `${base} · ${eq.outbox_count} pend.` : base;
+
+  $("inicioKpiOutbox").textContent = String(eq.outbox_count || 0);
+  $("inicioKpiOutboxSub").textContent = eq.outbox_count ? "Se enviarán al reconectar" : "Todo sincronizado";
+  if ($("inicioKpiRemoto")) {
+    $("inicioKpiRemoto").textContent = eq.connected
+      ? String(panelState.opportunities.length || eq.claimed_count || 0)
+      : "–";
+    $("inicioKpiRemotoSub").textContent = eq.connected
+      ? `${eq.claimed_count || 0} contactos bloqueados`
+      : (eq.configured ? "Sin conexión al panel" : "Configurá en Equipo");
+  }
+  const badgeOpps = $("nav-count-opps");
+  if (badgeOpps && eq.connected) {
+    badgeOpps.hidden = false;
+    badgeOpps.textContent = String(panelState.opportunities.length || eq.claimed_count || 0);
+  }
 }
 
 function pintarEquipoEstado(eq) {
@@ -770,6 +3198,9 @@ async function cargarEquipo(rellenarForm = false) {
       sincronizarPresetsEquipo();
       pintarEquipoEstado(eq);
     }
+    if (eq.connected && !panelState.loaded.opps) {
+      cargarRemotoProspectos(true);
+    }
   } catch {
     // No bloquear la app si falla el polling de equipo
   }
@@ -801,6 +3232,7 @@ $("eqGuardar").onclick = async () => {
       const f = r.flush || {};
       const extra = (f.sent || f.conflicts) ? ` (${f.sent || 0} enviados, ${f.conflicts || 0} conflictos)` : "";
       avisar(`Conectado al equipo${extra}`);
+      cargarRemotoProspectos(true);
     } else {
       avisar(r.error ? `Guardado, pero falló la conexión: ${r.error}` : "Configuración guardada");
     }
@@ -820,6 +3252,7 @@ $("eqSincronizar").onclick = async () => {
     }
     const f = r.flush || {};
     avisar(`Sincronizado: ${f.sent || 0} enviados · ${f.remaining || 0} pendientes · ${r.claimed_count || 0} del equipo`);
+    if (r.equipo?.connected) cargarRemotoProspectos(true);
   } finally {
     btn.disabled = false;
   }
@@ -830,7 +3263,11 @@ iconos();
 refrescar();
 setInterval(async () => {
   const antes = estado.trabajo?.activo;
-  if (antes) { estado.trabajo = await api("/api/trabajo"); pintarTrabajo(); if (!estado.trabajo.activo) refrescar(); }
+  if (antes) {
+    estado.trabajo = await api("/api/trabajo");
+    pintarTrabajo();
+    if (!estado.trabajo.activo) refrescar();
+  }
 }, 1500);
 setInterval(refrescar, 60_000);
 </script>

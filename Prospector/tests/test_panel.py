@@ -195,16 +195,27 @@ def test_tarea_enviado_whatsapp_y_mail_disparan_sync_best_effort(tmp_path):
         assert tarea.ejecutar("enviado_whatsapp", "wa-2") == "ok"
 
 
-def _http_json(base_url: str, path: str, payload: dict | None = None) -> tuple[int, dict]:
+def _http_json(
+    base_url: str,
+    path: str,
+    payload: dict | None = None,
+    method: str | None = None,
+) -> tuple[int, dict]:
+    import urllib.error
+
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req_method = method or ("POST" if data is not None else "GET")
     req = urllib.request.Request(
         f"{base_url}{path}",
         data=data,
         headers={"Content-Type": "application/json"} if data is not None else {},
-        method="POST" if data is not None else "GET",
+        method=req_method,
     )
-    with urllib.request.urlopen(req, timeout=5) as resp:
-        return resp.status, json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        return exc.code, json.loads(exc.read().decode("utf-8"))
 
 
 def test_endpoints_equipo_y_check_remoto(tmp_path, monkeypatch):
@@ -324,3 +335,185 @@ def test_deliver_whatsapp_y_mailer_disparan_sync_solo_en_envio_real(tmp_path):
         assert m_mail.call_count == 1
         assert m_mail.call_args.kwargs.get("response_channel") == "email"
         assert m_flush_mail.call_count == 1
+
+
+class _MockUpstreamResponse:
+    def __init__(self, status: int, body: dict) -> None:
+        self.status = status
+        self._raw = json.dumps(body).encode("utf-8")
+
+    def read(self) -> bytes:
+        return self._raw
+
+    def __enter__(self) -> "_MockUpstreamResponse":
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        return None
+
+
+def test_endpoints_remotos_proxy_sin_red(monkeypatch):
+    for var in ("AGENCY_PANEL_URL", "AGENCY_PANEL_TOKEN", "CF_ACCESS_CLIENT_ID",
+                "CF_ACCESS_CLIENT_SECRET", "PROSPECTOR_USER_ID"):
+        monkeypatch.delenv(var, raising=False)
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), panel._Handler)
+    port = server.server_address[1]
+    t = threading.Thread(target=server.serve_forever, daemon=True)
+    t.start()
+    base = f"http://127.0.0.1:{port}"
+
+    upstream_calls: list[dict] = []
+    real_urlopen = urllib.request.urlopen
+
+    def fake_urlopen(req, timeout=None):
+        if req.full_url.startswith(base):
+            return real_urlopen(req, timeout=timeout)
+        upstream_calls.append({
+            "url": req.full_url,
+            "method": req.get_method(),
+            "headers": {k.lower(): v for k, v in req.header_items()},
+            "body": json.loads(req.data.decode("utf-8")) if req.data else None,
+        })
+        if "/api/panel/opportunities/check" in req.full_url:
+            return _MockUpstreamResponse(200, {
+                "ok": True,
+                "claimed": True,
+                "match": {"company_name": "Inmobiliaria Sur", "owner_id": "felipe"},
+            })
+        if "/api/panel/opportunities" in req.full_url:
+            if req.get_method() == "POST" and upstream_calls[-1]["body"].get("company_name") == "Duplicada":
+                import io
+                import urllib.error
+                raise urllib.error.HTTPError(
+                    req.full_url, 409, "Conflict", hdrs=None,
+                    fp=io.BytesIO(json.dumps({
+                        "ok": False,
+                        "errorCode": "PROSPECT_ALREADY_CLAIMED",
+                        "existingOwnerId": "felipe",
+                    }).encode("utf-8")),
+                )
+            if req.get_method() == "POST":
+                return _MockUpstreamResponse(201, {"ok": True, "created": True, "opportunity": {"id": "opp-1"}})
+            if req.get_method() == "PATCH":
+                return _MockUpstreamResponse(200, {"ok": True, "opportunity": {"id": "opp-1", "status": "quoted"}})
+            return _MockUpstreamResponse(200, {"ok": True, "opportunities": [{"id": "opp-1"}], "teamMembers": []})
+        if "/api/panel/bookings" in req.full_url:
+            if req.get_method() == "PATCH":
+                return _MockUpstreamResponse(200, {"ok": True, "booking": {"id": "bk-1", "status": "cancelled"}})
+            return _MockUpstreamResponse(200, {"ok": True, "bookings": [{"id": "bk-1"}], "members": []})
+        if "/api/panel/capacity" in req.full_url:
+            if req.get_method() == "POST":
+                return _MockUpstreamResponse(201, {"ok": True, "allocation": {"id": "cap-1"}})
+            return _MockUpstreamResponse(200, {"ok": True, "allAllocations": [], "snapshot": {}, "evaluation": {}})
+        if "/api/panel/quote" in req.full_url:
+            if req.get_method() == "POST":
+                return _MockUpstreamResponse(200, {"ok": True, "quoteLogId": "ql-1", "result": {"status": "quoted"}})
+            return _MockUpstreamResponse(200, {"ok": True, "logs": []})
+        if "/api/panel/metrics" in req.full_url:
+            return _MockUpstreamResponse(200, {"ok": True, "metrics": {"coreChannels": []}})
+        raise AssertionError(f"URL inesperada: {req.full_url}")
+
+    try:
+        with mock.patch.object(panel, "_leads", lambda p: []), \
+             mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            # Sin configurar devuelve 503 offline
+            st_off, data_off = _http_json(base, "/api/remoto/opportunities")
+            assert st_off == 503
+            assert data_off["offline"] is True
+
+            # Configurar equipo local (solo placeholder)
+            agency_panel.save_local_config({
+                "url": "https://panel.ejemplo.com",
+                "user_id": "simon",
+                "cf_access_client_id": "id_test",
+                "cf_access_client_secret": "sec_test",
+            })
+
+            st_ini, ini = _http_json(base, "/api/inicio")
+            assert st_ini == 200
+            assert ini["equipo"]["user_id"] == "simon"
+
+            # 1. GET /api/remoto/opportunities
+            st_get, d_get = _http_json(base, "/api/remoto/opportunities?rubro=inmobiliarias&status=qualified")
+            assert st_get == 200
+            assert d_get["opportunities"] == [{"id": "opp-1"}]
+            assert "rubro=inmobiliarias" in upstream_calls[-1]["url"]
+            assert "viewer_user_id=simon" in upstream_calls[-1]["url"]
+            assert upstream_calls[-1]["headers"]["x-panel-user-id"] == "simon"
+
+            # 2. POST /api/remoto/opportunities (inyecta mined_by_user_id / sales_owner_id e invalida caché)
+            panel._claimed_cache["data"] = {"count": 1}
+            panel._claimed_cache["ts"] = 999999.0
+            st_post, d_post = _http_json(base, "/api/remoto/opportunities", {"company_name": "Inmobiliaria Nueva"})
+            assert st_post == 201
+            assert d_post["created"] is True
+            assert upstream_calls[-1]["body"]["mined_by_user_id"] == "simon"
+            assert upstream_calls[-1]["body"]["sales_owner_id"] == "simon"
+            assert panel._claimed_cache["data"] is None
+
+            # POST 409 conflicto propagado
+            st_409, d_409 = _http_json(base, "/api/remoto/opportunities", {"company_name": "Duplicada"})
+            assert st_409 == 409
+            assert d_409["errorCode"] == "PROSPECT_ALREADY_CLAIMED"
+
+            # 3. PATCH /api/remoto/opportunities
+            panel._claimed_cache["data"] = {"count": 2}
+            st_patch, d_patch = _http_json(base, "/api/remoto/opportunities", {"id": "opp-1", "status": "quoted"}, method="PATCH")
+            assert st_patch == 200
+            assert d_patch["opportunity"]["status"] == "quoted"
+            assert upstream_calls[-1]["method"] == "PATCH"
+            assert panel._claimed_cache["data"] is None
+
+            # 4. GET /api/remoto/check
+            st_chk, d_chk = _http_json(base, "/api/remoto/check?phone=5491155551234")
+            assert st_chk == 200
+            assert d_chk["claimed"] is True
+            assert "/api/panel/opportunities/check?phone=5491155551234" in upstream_calls[-1]["url"]
+
+            # 5. GET / PATCH / POST cancel bookings
+            st_bk, d_bk = _http_json(base, "/api/remoto/bookings")
+            assert st_bk == 200
+            assert d_bk["bookings"] == [{"id": "bk-1"}]
+
+            st_bk_patch, d_bk_patch = _http_json(
+                base, "/api/remoto/bookings", {"bookingId": "bk-1", "action": "cancel"}, method="PATCH"
+            )
+            assert st_bk_patch == 200
+            assert d_bk_patch["booking"]["status"] == "cancelled"
+            assert upstream_calls[-1]["method"] == "PATCH"
+
+            st_bk_cancel, _ = _http_json(base, "/api/remoto/bookings/cancel", {"bookingId": "bk-1"})
+            assert st_bk_cancel == 200
+            assert upstream_calls[-1]["method"] == "PATCH"
+            assert upstream_calls[-1]["body"]["action"] == "cancel"
+
+            # 6. GET / POST capacity
+            st_cap_g, _ = _http_json(base, "/api/remoto/capacity?week=2026-12-14&offerId=web-inmobiliaria")
+            assert st_cap_g == 200
+            assert "week=2026-12-14" in upstream_calls[-1]["url"]
+
+            st_cap_p, d_cap_p = _http_json(
+                base, "/api/remoto/capacity",
+                {"targetWeekDate": "2026-12-14", "offerId": "web-inmobiliaria", "materialAndDepositConfirmed": True},
+            )
+            assert st_cap_p == 201
+            assert d_cap_p["allocation"]["id"] == "cap-1"
+            assert upstream_calls[-1]["body"]["ownerId"] == "simon"
+
+            # 7. GET / POST quote
+            st_qg, _ = _http_json(base, "/api/remoto/quote")
+            assert st_qg == 200
+            st_qp, d_qp = _http_json(base, "/api/remoto/quote", {"offerId": "web-inmobiliaria", "propertyCount": 20})
+            assert st_qp == 200
+            assert d_qp["quoteLogId"] == "ql-1"
+
+            # 8. GET metrics
+            st_m, _ = _http_json(base, "/api/remoto/metrics?spend_prospector=100&spend_google_ads=200&spend_meta_ads=50")
+            assert st_m == 200
+            assert "spend_prospector=100" in upstream_calls[-1]["url"]
+            assert "spend_google_ads=200" in upstream_calls[-1]["url"]
+            assert "spend_meta_ads=50" in upstream_calls[-1]["url"]
+    finally:
+        server.shutdown()
+        server.server_close()

@@ -124,7 +124,7 @@ def _is_valid_http_url(url: str) -> bool:
 
 
 def _derive_endpoint(url: str, suffix: str = "") -> str:
-    """Normaliza URL base o completa al endpoint `/api/panel/opportunities{suffix}`."""
+    """Normaliza URL base o completa al endpoint `/api/panel/opportunities{suffix}` o `/api/panel/...`."""
     clean = (url or "").strip().rstrip("/")
     if not clean:
         return ""
@@ -133,6 +133,14 @@ def _derive_endpoint(url: str, suffix: str = "") -> str:
     except ValueError:
         return clean
     path = parsed.path.rstrip("/")
+    if suffix.startswith("/api/panel"):
+        if path.endswith("/api/panel/opportunities"):
+            root = clean[: -len("/api/panel/opportunities")]
+        elif path.endswith("/api/panel"):
+            root = clean[: -len("/api/panel")]
+        else:
+            root = clean
+        return f"{root}{suffix}"
     if path.endswith("/api/panel/opportunities"):
         base_opp = clean
     elif path.endswith("/api/panel"):
@@ -896,6 +904,101 @@ def test_connection(
         return {"ok": False, "count": 0, "error": f"HTTP {exc.code}: {exc.reason}"}
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "count": 0, "error": str(exc) or exc.__class__.__name__}
+
+
+def _format_query_value(value: Any) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(value)
+
+
+def panel_api_request(
+    method: str,
+    path: str,
+    *,
+    params: dict[str, Any] | None = None,
+    body: dict[str, Any] | None = None,
+    config: AgencyPanelConfig | None = None,
+    opener: Callable[..., Any] | None = None,
+    timeout_s: float | None = None,
+) -> tuple[int, dict[str, Any]]:
+    """Ejecuta una llamada JSON genérica contra `/api/panel/{path}` sin lanzar excepciones."""
+    cfg = config if config is not None else AgencyPanelConfig.from_env()
+    if not cfg.enabled:
+        return 503, {"ok": False, "offline": True, "error": "Equipo no configurado"}
+
+    clean_path = path.lstrip("/")
+    endpoint = _derive_endpoint(cfg.url, f"/api/panel/{clean_path}" if clean_path else "/api/panel")
+    if params:
+        filtered = {
+            k: _format_query_value(v)
+            for k, v in params.items()
+            if v is not None and str(v) != ""
+        }
+        if filtered:
+            sep = "&" if "?" in endpoint else "?"
+            endpoint = f"{endpoint}{sep}{urlencode(filtered)}"
+
+    headers = _build_headers(cfg, json_body=body is not None)
+    if cfg.user_id:
+        headers["X-Panel-User-Id"] = cfg.user_id
+
+    data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
+    req = urllib.request.Request(
+        endpoint,
+        data=data,
+        headers=headers,
+        method=method.strip().upper(),
+    )
+    http_open = opener or urllib.request.urlopen
+    eff_timeout = timeout_s if timeout_s is not None else cfg.timeout_s
+
+    try:
+        with http_open(req, timeout=eff_timeout) as resp:
+            status = getattr(resp, "status", None)
+            if status is None and hasattr(resp, "getcode"):
+                status = resp.getcode()
+            status_int = int(status) if status is not None else 200
+            raw = resp.read()
+            text = (
+                raw.decode("utf-8", errors="replace")
+                if isinstance(raw, (bytes, bytearray))
+                else str(raw or "")
+            )
+            if not text.strip():
+                return status_int, {"ok": 200 <= status_int < 300}
+            parsed = json.loads(text)
+            if isinstance(parsed, dict):
+                return status_int, parsed
+            return status_int, {"ok": 200 <= status_int < 300, "data": parsed}
+    except urllib.error.HTTPError as exc:
+        err_text = ""
+        try:
+            raw_err = exc.read()
+            err_text = (
+                raw_err.decode("utf-8", errors="replace")
+                if isinstance(raw_err, (bytes, bytearray))
+                else str(raw_err or "")
+            )
+        except Exception:  # noqa: BLE001
+            pass
+        if err_text.strip():
+            try:
+                parsed_err = json.loads(err_text)
+                if isinstance(parsed_err, dict):
+                    return int(exc.code), parsed_err
+            except ValueError:
+                pass
+        return int(exc.code), {
+            "ok": False,
+            "error": err_text or f"HTTP {exc.code}: {exc.reason}",
+        }
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+        return 503, {
+            "ok": False,
+            "offline": True,
+            "error": str(exc) or exc.__class__.__name__,
+        }
 
 
 def sync_leads_to_panel(

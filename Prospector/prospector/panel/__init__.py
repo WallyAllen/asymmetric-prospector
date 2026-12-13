@@ -550,6 +550,17 @@ class _Handler(BaseHTTPRequestHandler):
         self._responder(codigo, json.dumps(datos, ensure_ascii=False).encode("utf-8"),
                         "application/json; charset=utf-8")
 
+    def _read_json_body(self) -> dict:
+        largo = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(largo) if largo > 0 else b"{}"
+        if not raw:
+            return {}
+        try:
+            data = json.loads(raw)
+            return data if isinstance(data, dict) else {}
+        except ValueError:
+            return {}
+
     def do_GET(self) -> None:
         _Handler.ultimo_pedido = time.monotonic()
         url = urlparse(self.path)
@@ -560,7 +571,8 @@ class _Handler(BaseHTTPRequestHandler):
         elif url.path == "/api/inicio":
             self._json({"relojes": _relojes(), "busquedas": _busquedas(), "trabajo": _estado_trabajo(),
                         "pendientes": {p: sum(1 for l in _leads(p) if l.estado in _LISTOS)
-                                       for p in PAISES_VALIDOS}})
+                                       for p in PAISES_VALIDOS},
+                        "equipo": _estado_equipo(check_remote=False)})
         elif url.path == "/api/leads":
             self._json([_fila(p, l) for p in PAISES_VALIDOS for l in _leads(p)])
         elif url.path == "/api/cola" and pais in PAISES_VALIDOS:
@@ -579,13 +591,49 @@ class _Handler(BaseHTTPRequestHandler):
             self._json(_estado_trabajo())
         elif url.path == "/api/equipo":
             self._json(_estado_equipo())
+        elif url.path == "/api/remoto/opportunities":
+            cfg = agency_panel.AgencyPanelConfig.from_env()
+            params = {
+                k: q[k]
+                for k in ("rubro", "search", "status", "is_referral", "owner_id", "origin_channel")
+                if q.get(k)
+            }
+            viewer = q.get("viewer_user_id") or cfg.user_id
+            if viewer:
+                params["viewer_user_id"] = viewer
+            st, data = agency_panel.panel_api_request("GET", "opportunities", params=params, config=cfg)
+            self._json(data, st)
+        elif url.path == "/api/remoto/check":
+            params = {k: q[k] for k in ("phone", "email", "domain") if q.get(k)}
+            st, data = agency_panel.panel_api_request("GET", "opportunities/check", params=params)
+            self._json(data, st)
+        elif url.path == "/api/remoto/bookings":
+            params = {k: q[k] for k in ("status", "owner_id") if q.get(k)}
+            st, data = agency_panel.panel_api_request("GET", "bookings", params=params)
+            self._json(data, st)
+        elif url.path == "/api/remoto/capacity":
+            params = {k: q[k] for k in ("week", "offerId", "materialAndDepositConfirmed") if q.get(k)}
+            st, data = agency_panel.panel_api_request("GET", "capacity", params=params)
+            self._json(data, st)
+        elif url.path == "/api/remoto/quote":
+            params = {k: q[k] for k in ("opportunityId",) if q.get(k)}
+            st, data = agency_panel.panel_api_request("GET", "quote", params=params)
+            self._json(data, st)
+        elif url.path == "/api/remoto/metrics":
+            params = {
+                k: q[k]
+                for k in ("spend_prospector", "spend_google_ads", "spend_meta_ads",
+                          "spend_organic_direct", "spend_referrals")
+                if q.get(k) not in (None, "")
+            }
+            st, data = agency_panel.panel_api_request("GET", "metrics", params=params)
+            self._json(data, st)
         else:
             self._responder(404, b"no existe", "text/plain")
 
     def do_POST(self) -> None:
         _Handler.ultimo_pedido = time.monotonic()
-        largo = int(self.headers.get("Content-Length") or 0)
-        datos = json.loads(self.rfile.read(largo) or b"{}")
+        datos = self._read_json_body()
         ruta = urlparse(self.path).path
         if ruta == "/api/equipo":
             return self._json(_guardar_equipo(datos), 200)
@@ -594,6 +642,38 @@ class _Handler(BaseHTTPRequestHandler):
         if ruta == "/api/check_remoto":
             resp, codigo = _check_remoto(datos)
             return self._json(resp, codigo)
+        if ruta == "/api/remoto/opportunities":
+            cfg = agency_panel.AgencyPanelConfig.from_env()
+            payload = dict(datos)
+            if cfg.user_id:
+                if not (payload.get("mined_by_user_id") or payload.get("minedByUserId")):
+                    payload["mined_by_user_id"] = cfg.user_id
+                if not (payload.get("sales_owner_id") or payload.get("salesOwnerId")):
+                    payload["sales_owner_id"] = cfg.user_id
+            st, data = agency_panel.panel_api_request("POST", "opportunities", body=payload, config=cfg)
+            if st in (200, 201):
+                _invalidar_cache_claimed()
+            return self._json(data, st)
+        if ruta == "/api/remoto/bookings/cancel":
+            st, data = agency_panel.panel_api_request(
+                "PATCH", "bookings", body={**datos, "action": "cancel"}
+            )
+            return self._json(data, st)
+        if ruta == "/api/remoto/bookings":
+            method = "PATCH" if datos.get("action") in ("cancel", "reschedule") else "POST"
+            st, data = agency_panel.panel_api_request(method, "bookings", body=datos)
+            return self._json(data, st)
+        if ruta == "/api/remoto/capacity":
+            cfg = agency_panel.AgencyPanelConfig.from_env()
+            payload = dict(datos)
+            if cfg.user_id and payload.get("action") not in ("release", "complete"):
+                if not (payload.get("ownerId") or payload.get("owner_id")):
+                    payload["ownerId"] = cfg.user_id
+            st, data = agency_panel.panel_api_request("POST", "capacity", body=payload, config=cfg)
+            return self._json(data, st)
+        if ruta == "/api/remoto/quote":
+            st, data = agency_panel.panel_api_request("POST", "quote", body=datos)
+            return self._json(data, st)
         if ruta == "/api/buscar":
             ok, msg = _iniciar_busqueda(datos)
         elif ruta == "/api/cancelar":
@@ -612,6 +692,20 @@ class _Handler(BaseHTTPRequestHandler):
         else:
             ok, msg = False, "no existe"
         self._json({"ok": ok, "mensaje": msg}, 200 if ok else 400)
+
+    def do_PATCH(self) -> None:
+        _Handler.ultimo_pedido = time.monotonic()
+        datos = self._read_json_body()
+        ruta = urlparse(self.path).path
+        if ruta == "/api/remoto/opportunities":
+            st, data = agency_panel.panel_api_request("PATCH", "opportunities", body=datos)
+            if st == 200:
+                _invalidar_cache_claimed()
+            return self._json(data, st)
+        if ruta == "/api/remoto/bookings":
+            st, data = agency_panel.panel_api_request("PATCH", "bookings", body=datos)
+            return self._json(data, st)
+        self._json({"ok": False, "error": "no existe"}, 404)
 
 
 def main() -> int:
