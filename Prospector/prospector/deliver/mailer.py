@@ -24,6 +24,7 @@ from ..logging_setup import get_logger
 from ..models import Lead
 from ..storage import add_to_suppression, load_suppression, read_json, to_absolute, write_json
 from ..utils import registrable_domain
+from ..zonas import zona_de
 from .quota import Quota
 from . import traza_borrador
 
@@ -126,8 +127,9 @@ def _previsualizar(lead: Lead) -> None:
     borrador = lead.email_draft
     adjunto = to_absolute(borrador.adjunto if borrador else None)
     score = lead.audit.score if lead.audit else "?"
+    huso = zona_de(lead)
     print("\n" + "─" * 74)
-    print(f"Para:    {lead.email}  ({lead.etiqueta} · score {score}/100)")
+    print(f"Para:    {lead.email}  ({lead.etiqueta} · score {score}/100 · {huso})")
     print(f"Asunto:  {borrador.asunto}")
     print(f"Adjunto: {adjunto.name if adjunto else '(ninguno)'}")
     print("─" * 74)
@@ -185,8 +187,9 @@ def enviar(leads: list[Lead], cfg: Settings, simular: bool = True, limite: int |
         log.info("Simulación terminada. Para enviar de verdad añade --enviar-de-verdad")
         return leads
 
-    disponible, motivo = cuota.en_ventana()
-    if not disponible:
+    zonas_en_cola = {zona_de(l) for l in cola}
+    if not any(cuota.en_ventana(zona=z)[0] for z in zonas_en_cola):
+        _, motivo = cuota.en_ventana(zona=zona_de(cola[0]))
         log.warning("Envío detenido: %s", motivo)
         return leads
     if not correo.user or not correo.password:
@@ -198,14 +201,17 @@ def enviar(leads: list[Lead], cfg: Settings, simular: bool = True, limite: int |
         log.warning("Cuota diaria agotada (%d/%d hoy)", cuota.enviados_hoy, correo.daily_cap)
         return leads
 
-    log.info("Enviando %d de %d correos (cuota restante hoy: %d)", tope, len(cola), cuota.restantes)
+    log.info("Enviando hasta %d de %d correos (cuota restante hoy: %d)", tope, len(cola), cuota.restantes)
     registro = read_json(SENT_FILE, [])
+    enviados_tanda = 0
 
-    for indice, lead in enumerate(cola[:tope]):
-        disponible, motivo = cuota.en_ventana()
-        if not disponible:
-            log.warning("Pausa: %s. La cola se conserva, retómala más tarde.", motivo)
+    for lead in cola:
+        if enviados_tanda >= tope or cuota.restantes <= 0:
             break
+        disponible, motivo = cuota.en_ventana(zona=zona_de(lead))
+        if not disponible:
+            log.info("Salteando por horario a %s: %s", lead.etiqueta, motivo)
+            continue
 
         try:
             mensaje = construir_mensaje(lead, correo)
@@ -245,10 +251,19 @@ def enviar(leads: list[Lead], cfg: Settings, simular: bool = True, limite: int |
         })
         write_json(SENT_FILE, registro)
         cuota.anotar()
+        enviados_tanda += 1
         log.info("✉ %s (%s) · %d/%d hoy", lead.etiqueta, lead.email,
                  cuota.enviados_hoy, correo.daily_cap)
+        try:
+            from ..integrations import agency_panel
 
-        if indice < tope - 1:
+            res = agency_panel.send_to_panel(lead, response_channel="email")
+            if res.ok and res.sent:
+                agency_panel.flush_outbox()
+        except Exception:  # noqa: BLE001
+            pass
+
+        if enviados_tanda < tope and cuota.restantes > 0:
             espera = random.randint(correo.jitter_min_s, correo.jitter_max_s)
             log.info("  Pausa de %dm %02ds antes del siguiente", espera // 60, espera % 60)
             time.sleep(espera)

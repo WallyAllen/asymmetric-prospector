@@ -6,6 +6,7 @@ de CTAs, desbordes). La interpretación vive en `rules.py`.
 from __future__ import annotations
 
 import asyncio
+import re
 import socket
 import time
 from dataclasses import dataclass, field
@@ -13,7 +14,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from ..config import DESKTOP_VIEWPORT, MOBILE_DEVICE_SCALE, MOBILE_UA, MOBILE_VIEWPORT, SHOTS_DIR, AuditSettings
+from ..config import settings, DESKTOP_VIEWPORT, MOBILE_DEVICE_SCALE, MOBILE_UA, MOBILE_VIEWPORT, SHOTS_DIR, AuditSettings
 from ..logging_setup import get_logger
 from ..models import Metrics
 from ..telefono import de_enlace_whatsapp, normalizar
@@ -327,12 +328,28 @@ def _numero_de_whatsapp(hrefs) -> str | None:
     return None
 
 
-def _primer_tel(hrefs) -> str | None:
-    for href in hrefs or []:
-        numero = normalizar(href)
-        if numero:
+_TEL_EN_TEXTO = re.compile(r"\+?\(?\d[\d\s().\-]{7,18}\d")
+
+
+def tel_de_la_web(hrefs, texto: str | None, cc: str) -> str | None:
+    """El mejor número de la web para WhatsApp: un celular si hay alguno.
+
+    Antes era el primer enlace `tel:` y nada más, leído con el código de
+    Argentina. En España eso dejaba 9 celulares de 154 leads: el enlace suele
+    ser la centralita (9xx), el móvil aparece escrito en el pie o en
+    «Contacto» sin enlace, y un `tel:612345678` sin +34 daba inválido.
+    Del texto solo se toma un celular: un fijo escrito no agrega nada al de
+    Maps, y aceptar cualquier número abre la puerta a precios y referencias.
+    """
+    enlaces = [n for n in (normalizar(h, cc) for h in hrefs or []) if n.e164]
+    for numero in enlaces:
+        if numero.tipo == "movil":
             return numero.e164
-    return None
+    for crudo in _TEL_EN_TEXTO.findall(texto or ""):
+        numero = normalizar(crudo, cc)
+        if numero.tipo == "movil":
+            return numero.e164
+    return enlaces[0].e164 if enlaces else None
 
 
 def _redondear(valor) -> float | None:
@@ -360,7 +377,7 @@ def _consolidar(res: ProbeResult) -> None:
     met.tiene_whatsapp = bool(d.get("whatsapp"))
     met.tiene_compra = bool(d.get("tieneCompra"))
     met.whatsapp_web = _numero_de_whatsapp(d.get("whatsappHrefs"))
-    met.tel_web = _primer_tel(d.get("telHrefs"))
+    met.tel_web = tel_de_la_web(d.get("telHrefs"), d.get("texto"), settings.whatsapp.country_code)
     met.generador = d.get("generador")
     # Sin `recursos` (JS viejo) queda None: no medido, que no es "sin_detectar".
     if "recursos" in d:

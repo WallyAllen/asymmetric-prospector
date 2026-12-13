@@ -1,32 +1,37 @@
 # Estructura del workspace
 
-> Reorganizado el 18/09/2026. Este archivo es la referencia: si algo no encaja
-> con lo que dice acá, lo que está mal es la carpeta, no el documento.
+> Reorganizado el 18/09/2026 y actualizado el 06/12/2026. Este archivo es la referencia:
+> si algo no encaja con lo que dice acá, lo que está mal es la carpeta, no el documento.
 
 ## El mapa
 
 ```
 .LandingPage/
-├── Landing/      repo Landing-Page-Mockup    · PÚBLICO  · la vitrina: moldes de nicho
-├── Prospector/   repo asymmetric-prospector  · PÚBLICO  · la herramienta, código abierto
-└── clientes/     un repo PRIVADO por cliente · el trabajo hecho para alguien concreto
-    ├── monte-propiedades/
-    ├── libra-propiedades/
-    └── portillo-kus/
+├── Landing/        repo Landing-Page-Mockup    · PÚBLICO  · la vitrina: moldes de nicho
+├── Prospector/     repo asymmetric-prospector  · PÚBLICO  · la herramienta, código abierto
+├── agencia/        repo PRIVADO                · sitio público de la agencia + /panel interno
+├── felipeborrazas/ repo propio                 · sitio personal de Felipe Borrazas (Astro)
+├── clientes/       un repo PRIVADO por cliente · el trabajo hecho para alguien concreto
+│   ├── monte-propiedades/
+│   ├── libra-propiedades/
+│   └── portillo-kus/
+└── Obsidian Vault/ bóveda privada              · contexto, decisiones, aprendizajes
 ```
 
-El repositorio de la raíz trackea **solo `Prospector/`**. `Landing/` y
-`clientes/` están en su `.gitignore`: cada uno maneja su historial.
+El repositorio de la raíz trackea **solo `Prospector/`** (y la documentación/configuración común de la raíz). `Landing/`, `clientes/`, `agencia/`, `felipeborrazas/` y `Obsidian Vault/` están en su `.gitignore`: cada uno maneja su propio historial.
 
 ## La regla, en una línea
 
-**Si la página es para alguien concreto, no vive en la vitrina.**
+**Si la página es para alguien concreto —o pertenece a la operación interna de la agencia—, no vive en la vitrina.**
 
 | | Qué hay | Quién lo ve |
 |---|---|---|
-| `Landing/` | Moldes de nicho: el `veterinaria-aurora.html` que sirve para cualquier veterinaria | Cualquiera. Es el catálogo |
-| `clientes/<cliente>/` | Su sitio, con su nombre, sus teléfonos, sus propiedades | Vos y el cliente |
-| `Prospector/` | El código del sistema de prospección | Cualquiera. Los **datos** no salen (ver abajo) |
+| `Landing/` | Moldes de nicho reutilizables (con foco actual en los 2 productos core: `inmobiliarias` y `desarrolladoras`, más nichos históricos) | Cualquiera. Es el catálogo público |
+| `agencia/` | Web pública de la agencia + `/panel` operativo interno protegido con Cloudflare Access (`borrador_pendiente_fase_0` hasta cerrar marca y tarifas) | Repo privado. La web pública se publica en el dominio de la agencia; `/panel` solo para el equipo autorizado |
+| `felipeborrazas/` | Sitio web personal de Felipe (`felipeborrazas.com`, Astro + React + Tailwind 4). Las propuestas sin permiso no muestran marca | Repo propio; verificación automática de privacidad en `dist/` |
+| `clientes/<cliente>/` | Su sitio, con su nombre, sus teléfonos, sus propiedades o lotes | Vos y el cliente (repo privado) |
+| `Prospector/` | El código del sistema de prospección | Cualquiera. Los **datos** (`Prospector/data/`) no salen |
+| `Obsidian Vault/` | Notas de negocio, clientes, decisiones y archivo histórico (`Adjuntos/`) | Privado. Excluido del repo raíz |
 
 Un boceto entra en `clientes/` **desde el primer día**, antes de que el
 prospecto conteste siquiera. No hace falta esperar a la seña: `git init` es
@@ -41,9 +46,43 @@ nichos resueltos compra distinto que uno que ve un archivo suelto. `Prospector/`
 es público porque el código es más útil mirado que escondido, y porque lo que
 separa una prospección de un spam no es el script, es el criterio.
 
-Lo que no es tuyo para publicar es la información de terceros: los negocios de
-`data/`, que nunca pidieron aparecer, y los clientes, que te dieron sus datos
-para hacerles una web, no para tenerlos en un repositorio abierto.
+Lo que no es tuyo para publicar es la información de terceros ni la operación
+interna: los negocios de `Prospector/data/`, que nunca pidieron aparecer; los
+clientes de `clientes/`, que te dieron sus datos para hacerles una web, no para
+tenerlos en un repositorio abierto; la operación interna, agenda, márgenes y
+`/panel` de `agencia/` (protegido con Cloudflare Access); y las marcas de
+propuestas sin permiso en `felipeborrazas/` (controladas por
+`scripts/verificar-privacidad.mjs`).
+
+## Los 2 productos core y el ciclo de traspaso comercial
+
+Aunque `Landing/` conserva moldes de múltiples rubros, el foco comercial actual
+de la agencia se concentra en **dos productos core**:
+
+1. **`inmobiliarias`** (`Landing/nichos/inmobiliarias/`): inmobiliarias con
+   cartera activa — muestra propiedades, capta tasaciones y recibe consultas con
+   la ficha identificada (incluye molde Astro y `kit-studio/`).
+2. **`desarrolladoras`** (`Landing/nichos/desarrolladoras/`): desarrolladoras y
+   comercializadoras de emprendimientos/loteos — web de proyecto con selector por
+   unidad o lote, disponibilidad, avance de obra y consulta identificada.
+
+### Ciclo de traspaso comercial
+
+1. **Captación y registro:** la oportunidad entra por `Prospector/`, web pública
+   de `agencia/` o pauta, y se registra una sola vez con origen, responsable y
+   próxima acción (ver `agencia/` `/panel`).
+2. **Demo / boceto:** si se arma boceto para un prospecto concreto, va desde el
+   primer día a `clientes/<cliente>/` (repo privado, Vercel descartable con
+   `noindex`), nunca a `Landing/`.
+3. **Validación y cierre:** quien lleva la venta valida alcance, plazo y precio
+   con quien entrega antes de presentar la propuesta. El hito de cierre es
+   **alcance aceptado + seña acreditada**.
+4. **Traspaso a entrega:** el traspaso deja por escrito lo prometido, los
+   materiales recibidos, el responsable de entrega, los próximos pasos y la
+   presentación al cliente.
+5. **Producción y publicación:** desarrollo, pruebas y despliegue final en
+   Cloudflare Pages en cuenta a nombre del cliente y con su dominio. Las
+   ampliaciones fuera del alcance inicial se cotizan por separado.
 
 ### Qué decide entonces la seña
 

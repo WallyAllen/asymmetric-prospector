@@ -114,25 +114,37 @@ _RUBROS: tuple[tuple[tuple[str, ...], Rubro], ...] = (
         accion="preguntar por horarios y precios",
         no_ve="los cursos, los horarios ni cuánto sale",
         cliente="el que está buscando dónde anotarse")),
-    # Desarrolladoras y loteos en preventa: lo que se les ofrece es el selector de
-    # unidades o de lotes, no arreglar una web rota. Van antes que "inmobiliaria"
-    # ("emprendimientos inmobiliarios" caía ahí y recibía el mail de la falla) y
-    # que "construc" ("constructora edificios" caía en reformas: "el que quiere
-    # arreglar la casa").
-    (("desarrolladora", "emprendimiento", "en pozo", "fideicomiso", "constructora", "preventa"), Rubro(
+    # Desarrolladoras, promotoras de obra nueva y loteos en preventa: lo que se les
+    # ofrece es el selector de unidades/viviendas o de lotes, no arreglar una web rota.
+    (("promotora", "obra nueva", "promocion inmobiliaria", "new construction", "home builder", "homebuilder"), Rubro(
+        plural="promotoras",
+        accion="ver qué viviendas quedan libres",
+        no_ve="qué viviendas siguen disponibles ni sus planos",
+        cliente="el comprador que busca obra nueva")),
+    (("desarrolladora", "emprendimiento", "en pozo", "fideicomiso", "constructora", "preventa", "land developer", "subdivision"), Rubro(
         plural="desarrolladoras",
         accion="ver qué unidades quedan libres",
         no_ve="qué unidades quedan disponibles ni cuánto salen",
         cliente="el que está por comprar en pozo")),
-    (("loteo", "lotes", "barrio cerrado", "barrio privado"), Rubro(
+    (("loteo", "lotes", "parcelas", "urbanizacion", "barrio cerrado", "barrio privado"), Rubro(
         plural="loteos",
         accion="ver qué lotes quedan",
         no_ve="qué lotes quedan libres ni cuánto salen",
         cliente="el que está buscando terreno")),
+    (("alquiler vacacional", "alquiler temporario", "apartamento turistico", "apartamentos turisticos", "vacation rental", "cabanas", "cabañas", "villas"), Rubro(
+        plural="alojamientos vacacionales",
+        accion="consultar disponibilidad y reservar directo",
+        no_ve="las unidades, las fechas disponibles ni cómo reservar sin intermediarios",
+        cliente="el que busca reservar directo sin comisión de portal")),
+    (("inmigracion", "immigration", "extranjeria", "ciudadania", "visas"), Rubro(
+        plural="despachos de inmigración",
+        accion="pedir una consulta",
+        no_ve="qué trámites llevan, en qué idiomas atienden ni cómo agendar una consulta",
+        cliente="el que necesita resolver su residencia o ciudadanía")),
     # "tasaciones" es como se buscó a las inmobiliarias de Tigre, Pilar y Mar del
     # Plata: sin la clave caían en el rubro genérico ("hago webs para servicios
     # de la zona") y no recibían los textos del toque 1 para inmobiliarias.
-    (("inmobiliaria", "propiedades", "bienes raices", "tasacion"), Rubro(
+    (("inmobiliaria", "propiedades", "bienes raices", "real estate", "realtor", "brokerage", "tasacion"), Rubro(
         plural="inmobiliarias",
         accion="consultar por una propiedad",
         no_ve="las propiedades ni cómo consultar por una",
@@ -147,11 +159,51 @@ _RUBROS: tuple[tuple[tuple[str, ...], Rubro], ...] = (
         accion="pedir una consulta",
         no_ve="qué servicios dan ni cómo pedir una consulta",
         cliente="el monotributista que necesita ordenarse")),
-    (("taller", "mecanic", "automotor", "gomeria", "repuesto"), Rubro(
+    (("taller", "mecanic", "automotor", "gomeria", "repuesto", "chapa y pintura", "carroceria", "detailing", "auto repair", "body shop"), Rubro(
         plural="talleres",
         accion="pedir un presupuesto",
         no_ve="qué arreglan, si atienden su marca ni cómo pedir presupuesto",
         cliente="el que tiene el auto parado")),
+    (("cristaleria", "vidrieria", "vidrios", "espejos", "mampara", "cerramiento", "carpinteria de aluminio", "carpinteria metalica", "aberturas", "ventanas", "glass"), Rubro(
+        plural="cristalerías",
+        accion="pedir un presupuesto con las medidas",
+        no_ve="qué trabajos hacen a medida ni cómo mandar las medidas para cotizar",
+        cliente="el que necesita cambiar un cristal o cerrar un espacio")),
+    (("carpinteria", "ebanisteria", "muebles a medida", "amoblamiento", "armarios", "vestidores", "gabinetes", "tapiceria"), Rubro(
+        plural="carpinterías",
+        accion="ver trabajos hechos y pedir presupuesto",
+        no_ve="fotos de trabajos terminados ni cómo pedir un presupuesto a medida",
+        cliente="el que quiere encargar un mueble o cocina a medida")),
+    (("aire acondicionado", "climatizacion", "calefaccion", "aerotermia", "hvac", "refrigeracion", "toldo", "persiana", "cerrajer"), Rubro(
+        plural="empresas de climatización y cierres",
+        accion="pedir presupuesto o una visita técnica",
+        no_ve="qué equipos instalan, qué zonas cubren ni cómo pedir presupuesto rápido",
+        cliente="el que necesita instalar o reparar un equipo")),
+    (("mudanza", "portes", "guardamuebles", "flete", "moving"), Rubro(
+        plural="empresas de mudanzas",
+        accion="pedir presupuesto para una mudanza",
+        no_ve="qué incluye el servicio, si embalan ni cómo cotizar por WhatsApp",
+        cliente="el que se está por mudar y compara presupuestos")),
+    (("pasteleria", "reposteria", "panaderia", "obrador", "catering", "tartas", "tortas", "bakery"), Rubro(
+        plural="obradores y empresas de catering",
+        accion="ver qué preparan y hacer un encargo",
+        no_ve="fotos de lo que hacen, las opciones por encargo ni cómo pedir",
+        cliente="el que quiere encargar para un cumpleaños o un evento")),
+    (("restaurante", "asador", "parrilla", "arroceria", "marisqueria", "trattoria", "pizzeria", "taberna", "bodegon", "comida casera", "casa de comidas"), Rubro(
+        plural="restaurantes",
+        accion="ver la carta y reservar mesa",
+        no_ve="la carta actualizada, los precios ni cómo reservar directo",
+        cliente="el que está buscando dónde comer hoy")),
+    (("floristeria", "floreria", "ramos", "arreglos florales"), Rubro(
+        plural="floristerías",
+        accion="elegir un ramo y encargarlo",
+        no_ve="los ramos, los precios ni cómo encargar un envío en el día",
+        cliente="el que quiere mandar flores hoy")),
+    (("peluqueria canina", "estetica canina", "guarderia canina", "residencia canina"), Rubro(
+        plural="peluquerías caninas",
+        accion="pedir un turno",
+        no_ve="los servicios según tamaño, los horarios ni cómo pedir turno",
+        cliente="el que busca dónde llevar a su perro")),
     (("agencia", "marketing", "publicidad", "diseño web", "diseno web"), Rubro(
         plural="agencias",
         accion="pedir un presupuesto",
@@ -206,6 +258,16 @@ _CIUDADES: tuple[str, ...] = (
     "Córdoba", "Mendoza", "Rosario", "Salta", "Quilmes", "Tucumán", "Neuquén",
     "Corrientes", "Posadas", "Resistencia", "San Juan", "San Luis", "Paraná",
     "Barcelona", "Madrid", "Valencia", "Sevilla", "Zaragoza", "Bilbao",
+    "Costa del Sol", "Costa Blanca", "Palma de Mallorca", "Mallorca", "Marbella",
+    "Estepona", "Málaga", "Alicante", "Murcia", "Granada", "Vigo", "Gijón",
+    "A Coruña", "Coruña", "Santander", "San Sebastián", "Donostia", "Valladolid",
+    "Elche", "Jerez", "Cádiz", "Tenerife", "Las Palmas", "Castellón", "Tarragona",
+    "Girona", "Sabadell", "Terrassa", "Alcalá de Henares", "Móstoles", "Getafe",
+    "Leganés", "Pozuelo", "Majadahonda", "Las Rozas",
+    "Miami Beach", "Coral Gables", "Fort Lauderdale", "West Palm Beach",
+    "Los Ángeles", "San Antonio", "Miami", "Doral", "Hialeah", "Kendall",
+    "Homestead", "Orlando", "Kissimmee", "Tampa", "Houston", "Katy",
+    "Dallas", "Irving", "Plano", "Fort Worth", "Austin",
 )
 
 
@@ -395,7 +457,21 @@ IDENTIDAD_V6 = (
 # detectado no se sabe si no usan nada o usan uno que no reconocemos, así que la frase
 # es cierta en los dos casos y no nombra productos. Ni "sistema" ni "CRM": abren la
 # salida del "ya tenemos" (009). Tope 11 palabras: el peor mail v6 queda en 150.
-NOMBRE_SISTEMA = {"tokko": "Tokko", "wasi": "Wasi"}
+NOMBRE_SISTEMA = {
+    "tokko": "Tokko",
+    "wasi": "Wasi",
+    "inmovilla": "Inmovilla",
+    "witei": "Witei",
+    "mobilia": "Mobilia",
+    "inmoweb": "Inmoweb",
+    "habitatsoft": "HabitatSoft",
+    "mediaelx": "Mediaelx",
+    "kvcore": "BoldTrail",
+    "sierrainteractive": "Sierra Interactive",
+    "realgeeks": "Real Geeks",
+    "luxurypresence": "Luxury Presence",
+    "idxbroker": "IDX Broker",
+}
 PROPIEDADES_MAIL_V6 = {
     "crm": (
         "Tus propiedades saldrían solas de {sistema}, sin cargarlas dos veces.",
@@ -415,7 +491,11 @@ PROPIEDADES_MAIL_V6 = {
 # 03/11 ninguna de las 10 webs mostraba el estado por unidad. {emp} es el nombre del
 # emprendimiento (de la ruta de la ficha; {emp1} cuando hace falta uno solo), {u}/{us} el plural/singular y {a} su
 # género: «unidad reservada», «lote reservado».
-UNIDADES = {"desarrolladoras": ("unidades", "unidad", "a"), "loteos": ("lotes", "lote", "o")}
+UNIDADES = {
+    "desarrolladoras": ("unidades", "unidad", "a"),
+    "promotoras": ("viviendas", "vivienda", "a"),
+    "loteos": ("lotes", "lote", "o"),
+}
 OBSERVACION_VIDRIERA = (
     "Entré a {d} y miré {emp}: está la info del proyecto, pero no se ve qué {u} quedan libres.",
     "Miré {emp} en {d}. Se ve el proyecto, pero no qué {u} siguen disponibles.",

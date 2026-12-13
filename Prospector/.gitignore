@@ -16,12 +16,27 @@ data/02_audited/*.json
 data/03_composed/*.json
 data/03_composed/preview/*
 data/04_sent/*.json
+data/04_sent/*.txt
 data/05_whatsapp/*
 data/demo/*.json
 data/screenshots/*
 data/logs/*
 data/informe.html
+data/es/
+data/us/
+data/*.json
+data/equipo_config.json
+data/panel_outbox.json
+data/claimed_cache.json
 !data/**/.gitkeep
 
 # Documentos de clientes: no van en un repo publico
 Claude outputs/
+
+# App de escritorio empaquetada (se arma con scripts/armar_app.ps1)
+app/
+app-dist/
+
+# Configuracion local de agentes
+.claude/settings.local.json
+.claude/worktrees/

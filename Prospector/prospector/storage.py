@@ -119,7 +119,14 @@ _PROGRESO = {
     # de vuelta en la cola, y esa es la única falla del sistema que no tiene
     # arreglo después de pasar.
     "respondido": 9,
-    "baja": 9,
+    # El embudo después de la respuesta (ver respuestas.avanzar): cada etapa
+    # le gana a la anterior, así una fusión nunca devuelve a «respondido» a
+    # alguien que ya tiene la propuesta.
+    "boceto_enviado": 10,
+    "propuesta_enviada": 11,
+    # La baja, por encima de todo: un «no, gracias» después de la propuesta no
+    # puede volver a ser «propuesta» porque otra etapa del JSON la tenía.
+    "baja": 20,
 }
 
 

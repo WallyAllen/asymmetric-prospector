@@ -27,12 +27,22 @@ PHONE_RE = re.compile(r"(?:\+?\d{1,3}[\s.\-]?)?(?:\(?\d{2,4}\)?[\s.\-]?){2,4}\d{
 
 # Portales, agregadores y directorios: nunca son el cliente final.
 DIRECTORY_DOMAINS = {
-    "yelp.com", "yelp.es", "tripadvisor.com", "tripadvisor.es", "paginasamarillas.es",
+    "yelp.com", "yelp.es", "tripadvisor.com", "tripadvisor.es", "tripadvisor.co", "paginasamarillas.es",
     "cylex.es", "cylex.com", "lawzana.com", "rankingabogados.es", "abogado.org",
     "doctoralia.es", "doctoralia.com", "milanuncios.com", "indeed.com", "glassdoor.com",
     "linkedin.com", "facebook.com", "instagram.com", "twitter.com", "x.com", "tiktok.com",
     "youtube.com", "pinterest.com", "wikipedia.org", "google.com", "goo.gl", "maps.app.goo.gl",
-    "booking.com", "airbnb.com", "amazon.com", "ebay.com", "mercadolibre.com",
+    "booking.com", "airbnb.com", "vrbo.com", "amazon.com", "ebay.com", "mercadolibre.com",
+    "ubereats.com", "doordash.com", "grubhub.com", "postmates.com", "seamless.com",
+    "opentable.com", "resy.com", "thefork.es", "thefork.com", "eltenedor.es",
+    "glovoapp.com", "just-eat.es", "just-eat.com", "restaurantguru.com", "restaurantji.com",
+    "menupix.com", "carta.menu", "toasttab.com", "chownow.com", "slice.com", "slicelife.com",
+    "angi.com", "homeadvisor.com", "thumbtack.com", "houzz.com", "houzz.es", "habitissimo.es",
+    "cronoshare.com", "porch.com", "bark.com", "bbb.org", "manta.com", "mapquest.com",
+    "nextdoor.com", "birdeye.com", "chamberofcommerce.com", "yellowpages.com", "superpages.com",
+    "idealista.com", "fotocasa.es", "pisos.com", "habitaclia.com", "yaencontre.com",
+    "zillow.com", "realtor.com", "redfin.com", "homes.com", "trulia.com", "apartments.com",
+    "avvo.com", "justia.com", "findlaw.com", "martindale.com", "superlawyers.com",
     "empresite.eleconomista.es", "axesor.es", "infoempresa.com", "einforma.com",
     "qdq.com", "11870.com", "hotfrog.es", "solofarma.com", "trustpilot.com",
     "bing.com", "duckduckgo.com", "yahoo.com", "reddit.com", "medium.com",
@@ -69,8 +79,14 @@ EMAIL_BLOCKLIST_DOMAINS = {
     "godaddy.com", "wordpress.org", "sentry-next.wixpress.com", "your-domain.com",
     "misitio.com", "misitio.com.ar", "tudominio.com", "tuempresa.com",
 }
-EMAIL_BLOCKLIST_PREFIXES = ("noreply", "no-reply", "donotreply", "postmaster", "mailer-daemon",
-                             "ejemplo", "example", "test", "tuemail", "usuario")
+EMAIL_BLOCKLIST_PREFIXES = (
+    "noreply", "no-reply", "donotreply", "postmaster", "mailer-daemon",
+    "ejemplo", "example", "test", "tuemail", "usuario",
+    # Buzones legales / protección de datos / RR. HH. donde nunca decide el dueño
+    "dpo", "dpd", "rgpd", "lopd", "protecciondedatos", "privacidad", "privacy",
+    "compliance", "abuse", "security", "rrhh", "empleo", "empleos", "careers",
+    "jobs", "prensa", "press", "webmaster",
+)
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".ico")
 
 
@@ -175,7 +191,10 @@ def clean_emails(candidates: Iterable[str]) -> list[str]:
             continue
         seen.setdefault(email, None)
 
-    preferred = ("info", "contacto", "hola", "contact", "comercial", "administracion", "cita")
+    preferred = (
+        "info", "contacto", "hola", "contact", "comercial", "ventas",
+        "hello", "office", "estudio", "administracion", "cita", "reservas",
+    )
 
     def rank(email: str) -> tuple[int, int]:
         local = email.split("@", 1)[0]
@@ -221,6 +240,19 @@ def dialecto_por_url(url: str | None) -> str:
     if host.endswith(".es") or host == "es":
         return "tuteo"
     return "voseo"
+
+
+def dialecto_de(lead) -> str:
+    """El dialecto del mensaje: primero el país de la campaña, después el dominio.
+
+    El dominio solo no alcanza: de las 8 clínicas de Marbella del 26/11/2026,
+    ninguna tenía web .es (eran .com o no tenían web) y todas recibieron un
+    mensaje en voseo. En una campaña `--pais es`, todo va en tuteo.
+    """
+    from . import config
+    if config.PAIS in ("es", "us"):
+        return "tuteo"
+    return dialecto_por_url(getattr(lead, "url", None))
 
 
 def truncate(text: str, limit: int = 280) -> str:

@@ -84,9 +84,16 @@ class TestMailV6(unittest.TestCase):
         lead = _lead(_f("sin_contacto"))
         _mail(lead)
         firma = _bloques(lead.email_draft.cuerpo)[-1].splitlines()
-        self.assertEqual(["Felipe Ejemplo Apellido", "Webs para inmobiliarias", LINKEDIN,
+        self.assertEqual(["Felipe Ejemplo Apellido", "Webs para inmobiliarias", LINKEDIN, "felipeborrazas.com",
                           "+54 9 11 0000 0000"], firma)
         self.assertNotIn("UNLP", lead.email_draft.cuerpo)
+
+    def test_firma_incluye_web_sin_duplicarla(self):
+        from prospector.compose.mail_v6 import firma_v6
+        from prospector.compose.writer import firma
+        for site in ("", "https://felipeborrazas.com"):
+            for generar in (firma, firma_v6):
+                self.assertEqual(1, generar(_compose(sender_site=site)).count("felipeborrazas.com"))
 
     def test_estructura_y_saludo_sin_razon_social(self):
         for i in range(20):

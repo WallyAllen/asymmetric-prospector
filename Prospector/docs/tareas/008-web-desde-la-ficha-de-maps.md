@@ -1,6 +1,6 @@
 # 008 · Maps toma la web de la ficha cuando la tarjeta no la trae
 
-> Estado: pendiente · Rama: `008-web-desde-la-ficha`
+> Estado: aplicada localmente el 2026-11-02 · Rama: `008-web-desde-la-ficha`
 
 ## Qué pasa hoy
 
@@ -80,3 +80,7 @@ también quedaron sin dirección ni categoría.
 pytest tests/ -q
 py -m prospector status
 ```
+
+## Verificacion del 2026-11-02
+
+Lectura de authority e integracion en la misma sesion implementadas. Prueba con fichas ficticias: recupera la web, no abre fichas con web conocida ni fuera del limite, descarta directorios y continua tras un timeout. Verificacion automatizada con fixtures; no se hizo minado real en Maps.

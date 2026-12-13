@@ -6,7 +6,43 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR / "data"
+
+
+def _load_dotenv() -> None:
+    """Carga .env sin depender de python-dotenv (una dependencia menos)."""
+    env_path = BASE_DIR / ".env"
+    if not env_path.exists():
+        return
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key, value = key.strip(), value.strip().strip('"').strip("'")
+        os.environ.setdefault(key, value)
+
+
+_load_dotenv()
+
+PAISES_VALIDOS = ("ar", "es", "us")
+PAIS = os.environ.get("PROSPECTOR_PAIS", "ar").strip().lower() or "ar"
+if PAIS not in PAISES_VALIDOS:
+    raise ValueError(f"PROSPECTOR_PAIS inválido: {PAIS!r} (usar {', '.join(PAISES_VALIDOS)})")
+
+_CC_POR_PAIS = {"ar": "54", "es": "34", "us": "1"}
+
+# La ventana de envío se mide en la hora del destinatario, no en la de la PC
+# que manda: un "10 a 19" medido en Argentina son las 14 a 23 en Madrid.
+# EEUU tiene varias zonas; el default es la del Este (Miami, Nueva York).
+# Para una tanda de otra zona: PROSPECTOR_TZ=America/Los_Angeles.
+_TZ_POR_PAIS = {
+    "ar": "America/Argentina/Buenos_Aires",
+    "es": "Europe/Madrid",
+    "us": "America/New_York",
+}
+ZONA_HORARIA = os.environ.get("PROSPECTOR_TZ", "").strip() or _TZ_POR_PAIS[PAIS]
+
+DATA_DIR = BASE_DIR / "data" if PAIS == "ar" else BASE_DIR / "data" / PAIS
 RAW_DIR = DATA_DIR / "01_raw"
 AUDITED_DIR = DATA_DIR / "02_audited"
 COMPOSED_DIR = DATA_DIR / "03_composed"
@@ -26,23 +62,6 @@ SENT_FILE = SENT_DIR / "registro_envios.json"
 # contactos cuando había hecho 105.
 WHATSAPP_SENT_FILE = SENT_DIR / "registro_whatsapp.json"
 SUPPRESSION_FILE = SENT_DIR / "lista_supresion.txt"
-
-
-def _load_dotenv() -> None:
-    """Carga .env sin depender de python-dotenv (una dependencia menos)."""
-    env_path = BASE_DIR / ".env"
-    if not env_path.exists():
-        return
-    for line in env_path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, _, value = line.partition("=")
-        key, value = key.strip(), value.strip().strip('"').strip("'")
-        os.environ.setdefault(key, value)
-
-
-_load_dotenv()
 
 
 def _env(name: str, default: str = "") -> str:
@@ -82,13 +101,20 @@ MOBILE_UA = (
 @dataclass(slots=True)
 class MiningSettings:
     max_leads: int = field(default_factory=lambda: _env_int("MINE_MAX_LEADS", 40))
-    max_scrolls: int = field(default_factory=lambda: _env_int("MINE_MAX_SCROLLS", 8))
+    max_scrolls: int = field(default_factory=lambda: _env_int("MINE_MAX_SCROLLS", 12))
     fetch_contacts: bool = field(default_factory=lambda: _env_bool("MINE_FETCH_CONTACTS", True))
     include_without_site: bool = field(
         default_factory=lambda: _env_bool("MINE_INCLUDE_WITHOUT_SITE", True)
     )
     nav_timeout_ms: int = field(default_factory=lambda: _env_int("MINE_NAV_TIMEOUT_MS", 30000))
     headless: bool = field(default_factory=lambda: _env_bool("HEADLESS", True))
+    maps_lang: str = field(default_factory=lambda: _env("MINE_MAPS_LANG", "en" if PAIS == "us" else "es"))
+    # Filtros de calidad comercial: evitan cadenas/franquicias, negocios con mala
+    # reputación y megafirmas masivas para concentrar la cuota en pymes solventes.
+    min_rating: float = field(default_factory=lambda: _env_float("MINE_MIN_RATING", 4.4))
+    min_reviews: int = field(default_factory=lambda: _env_int("MINE_MIN_REVIEWS", 5))
+    max_reviews: int = field(default_factory=lambda: _env_int("MINE_MAX_REVIEWS", 1200))
+    skip_franchises: bool = field(default_factory=lambda: _env_bool("MINE_SKIP_FRANCHISES", True))
 
 
 @dataclass(slots=True)
@@ -175,7 +201,11 @@ class WhatsAppSettings:
     window_end_h: int = field(default_factory=lambda: _env_int("WA_WINDOW_END", 19))
     skip_weekends: bool = field(default_factory=lambda: _env_bool("WA_SKIP_WEEKENDS", True))
     # Prefijo internacional por defecto para teléfonos sin código de país.
-    country_code: str = field(default_factory=lambda: _env("WA_COUNTRY_CODE", "54"))
+    country_code: str = field(
+        default_factory=lambda: (
+            _env("WA_COUNTRY_CODE", "54") if PAIS == "ar" else _CC_POR_PAIS[PAIS]
+        )
+    )
 
 
 @dataclass(slots=True)

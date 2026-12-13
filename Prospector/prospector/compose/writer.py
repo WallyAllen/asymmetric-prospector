@@ -130,6 +130,58 @@ SLOP_VOSEO = {
     "nada más entrar": "apenas entrás",
 }
 
+# El camino inverso, para las campañas en España (`dialecto_de`). Las
+# plantillas se escriben en rioplatense y esto las pasa a tuteo con léxico
+# peninsular. Una tabla y no plantillas aparte: duplicar las 108 combinaciones
+# por país las haría divergir en la primera corrección. `tests/test_dialecto_es.py`
+# recorre el corpus buscando voseo: si una plantilla nueva mete un verbo que
+# acá no está, el test lo encuentra. Las frases van antes que las palabras
+# sueltas («sacar un turno» antes que «turno»): se aplican en este orden.
+SLOP_TUTEO = {
+    # Léxico: el turno es cita, el celular es móvil
+    "sacar un turno": "pedir cita", "pedir un turno": "pedir cita",
+    "sacar turno": "pedir cita", "pedir turno": "pedir cita",
+    "un turno": "una cita", "el turno": "la cita", "turnos": "citas", "turno": "cita",
+    "las obras sociales": "las mutuas", "obras sociales": "mutuas", "obra social": "mutua",
+    "celulares": "móviles", "celular": "móvil", "celu": "móvil",
+    # Sin «plata» → «dinero»: el 26/11 convirtió «La Plata» en «La Dinero» en
+    # la firma de los mails. Ninguna plantilla usa «plata» como dinero.
+    "computadora": "ordenador", "acá": "aquí", "allá": "allí",
+    "sin cargo": "gratis", "charlamos": "hablamos", "charlar": "hablar",
+    "¿va?": "¿te parece?", "dale": "vale", "para los costados": "hacia los lados",
+    # «Armar» una web es de acá; allá se hace
+    "armo": "hago", "armarte": "hacerte", "armar": "hacer", "armarlo": "hacerlo",
+    # Cómo se llaman los rubros allá (los plurales de `lexicon.RUBROS`)
+    "consultorios de odontología": "clínicas dentales", "estudios jurídicos": "despachos de abogados",
+    "estudios contables": "asesorías", "desarrolladoras": "promotoras",
+    "tiene el auto parado": "tiene el coche en el taller", "el auto": "el coche",
+    # Pronombres
+    "con vos": "contigo", "para vos": "para ti", "a vos": "a ti", "vos": "tú", "sos": "eres",
+    # Presente
+    "tenés": "tienes", "podés": "puedes", "querés": "quieres", "sabés": "sabes",
+    "hacés": "haces", "decís": "dices", "pensás": "piensas", "ofrecés": "ofreces",
+    "mirás": "miras", "entrás": "entras", "cargás": "cargas", "comparás": "comparas",
+    "buscás": "buscas", "necesitás": "necesitas", "perdés": "pierdes", "vendés": "vendes",
+    "atendés": "atiendes", "recibís": "recibes", "trabajás": "trabajas", "usás": "usas",
+    "ponés": "pones", "seguís": "sigues", "llevás": "llevas", "ganás": "ganas",
+    "pagás": "pagas", "cobrás": "cobras", "respondés": "respondes", "aparecés": "apareces",
+    "tomás": "tomas", "llamás": "llamas", "pedís": "pides", "venís": "vienes",
+    "encontrás": "encuentras", "abrís": "abres", "llegás": "llegas", "mostrás": "muestras",
+    # Imperativo
+    "decime": "dime", "fijate": "fíjate", "mandame": "mándame", "contame": "cuéntame",
+    "avisame": "avísame", "escribime": "escríbeme", "pasame": "pásame", "mirá": "mira",
+    "probá": "prueba", "contá": "cuenta", "tené": "ten", "decí": "di", "avisá": "avisa",
+}
+
+
+def _con_mayuscula(original: str, reemplazo: str) -> str:
+    """«Querés» → «Quieres»: el reemplazo hereda la mayúscula inicial."""
+    letra = next((c for c in original if c.isalpha()), "")
+    if letra.isupper():
+        i = next(i for i, c in enumerate(reemplazo) if c.isalpha())
+        return reemplazo[:i] + reemplazo[i].upper() + reemplazo[i + 1:]
+    return reemplazo
+
 # ─────────────────────────────── Marcos con variantes ───────────────────────────────
 # Cada ranura tiene varias redacciones y se elige una por hash del lead. Con
 # 3 saludos × 4 aperturas × 3 ofertas × 3 cierres hay 108 esqueletos distintos
@@ -262,6 +314,11 @@ def limpiar(texto: str, dialecto: str = "voseo") -> str:
         palabras.update(SLOP_VOSEO)
     for palabra, reemplazo in palabras.items():
         limpio = re.sub(rf"\b{re.escape(palabra)}\b", reemplazo, limpio, flags=re.I)
+    if dialecto == "tuteo":
+        for palabra, reemplazo in SLOP_TUTEO.items():
+            # `\b` no sirve delante de «¿»: se acota con «no letra» a cada lado.
+            limpio = re.sub(rf"(?<!\w){re.escape(palabra)}(?!\w)",
+                            lambda m, r=reemplazo: _con_mayuscula(m.group(), r), limpio, flags=re.I)
 
     # Decimal inglés dentro de un texto en español. `rules.py` ya formatea con
     # coma, pero un Finding releído de un JSON viejo trae "7.5 segundos" en su
@@ -470,6 +527,9 @@ def frase_prueba(cfg: ComposeSettings) -> str:
     return texto
 
 
+WEB_FELIPE = "felipeborrazas.com"
+
+
 def firma(cfg: ComposeSettings) -> str:
     """Firma del correo. No se usa en WhatsApp: ahí el nombre y el número ya
     están en el encabezado del chat, y un enlace en el primer mensaje es la
@@ -479,6 +539,8 @@ def firma(cfg: ComposeSettings) -> str:
         lineas.append(cfg.sender_role)
     if cfg.sender_site:
         lineas.append(cfg.sender_site)
+    if WEB_FELIPE not in cfg.sender_site.lower():
+        lineas.append(WEB_FELIPE)
     if cfg.sender_phone:
         lineas.append(cfg.sender_phone)
     return "\n".join(l for l in lineas if l)
@@ -799,6 +861,8 @@ def componer_con_ia(
         cuerpo = _quitar_mencion_adjunto(cuerpo)
     if cfg.sender_site and cfg.sender_site not in cuerpo:
         cuerpo += f"\n{cfg.sender_site}"
+    if WEB_FELIPE not in cuerpo.lower():
+        cuerpo += f"\n{WEB_FELIPE}"
     if cfg.sender_phone and cfg.sender_phone not in cuerpo:
         cuerpo += f"\n{cfg.sender_phone}"
     return EmailDraft(

@@ -80,10 +80,12 @@ def _aplicar_resultado(lead: Lead, res: ProbeResult, cfg: Settings) -> Lead:
         "%s %s · score %d/100 (%s) → %s",
         icono, lead.etiqueta, score, veredicto, rules.resumen(hallazgos) or "sin defectos relevantes",
     )
+    from ..compose.emprendimiento import oportunidad as oportunidad_emprendimiento
+
     if veredicto == "no_medido":
         lead.estado = "descartado"
         lead.motivo_descarte = f"no se pudo medir: {res.error or 'sin detalle'}"
-    elif score < cfg.audit.min_score:
+    elif score < cfg.audit.min_score and not oportunidad_emprendimiento(lead):
         lead.estado = "descartado"
         lead.motivo_descarte = f"score {score} por debajo del umbral {cfg.audit.min_score}"
     return lead

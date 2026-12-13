@@ -57,9 +57,13 @@ def marcar(clave: str, nota: str = "", baja: bool = False) -> Lead | None:
         return None
 
     lead = encontrados[0]
+    if not baja and lead.estado in ETAPAS[1:]:
+        # Ya va más adelante en el embudo: volver a «respondido» borraría el paso.
+        log.error("%s ya está en «%s»", lead.etiqueta, lead.estado)
+        return None
     ahora = datetime.now(timezone.utc).isoformat(timespec="seconds")
     lead.estado = "baja" if baja else "respondido"
-    lead.respondido_el = ahora
+    lead.respondido_el = lead.respondido_el or ahora
     if nota:
         lead.nota_respuesta = nota
 
@@ -88,4 +92,50 @@ def marcar(clave: str, nota: str = "", baja: bool = False) -> Lead | None:
         if lead.enviado_el:
             log.info("  contactado el %s · respondió %s",
                      lead.enviado_el[:10], ahora[:10])
+    return lead
+
+
+# ─────────────────────────────── Después de la respuesta ───────────────────────────────
+
+# El orden del embudo una vez que el lead contestó. Hasta acá «respondido» era
+# el final: si se mandó el boceto o se llegó a propuesta quedaba en la cabeza
+# de Felipe, y no había forma de ver en qué paso se caen los leads.
+ETAPAS = ("respondido", "boceto_enviado", "propuesta_enviada")
+
+
+def avanzar(clave: str, etapa: str, nota: str = "") -> Lead | None:
+    """Mueve al lead a la etapa siguiente del embudo y deja la fila en el registro.
+
+    Solo hacia adelante y solo para quien ya fue contactado: un lead en la
+    cola no tiene boceto que recibir, y uno con propuesta no vuelve a boceto.
+    """
+    if etapa not in ETAPAS[1:]:
+        log.error("Etapa desconocida: %r (usar %s)", etapa, ", ".join(ETAPAS[1:]))
+        return None
+    leads = load_leads(COMPOSED_FILE)
+    encontrados = [lead for lead in leads if _coincide(lead, clave)]
+    if len(encontrados) != 1:
+        log.error("%r coincide con %d leads", clave, len(encontrados))
+        return None
+    lead = encontrados[0]
+    actual = ETAPAS.index(lead.estado) if lead.estado in ETAPAS else -1
+    contactado = bool(lead.enviado_el) or actual >= 0
+    if lead.estado == "baja" or not contactado or actual >= ETAPAS.index(etapa):
+        log.error("%s está en «%s»: no puede pasar a «%s»", lead.etiqueta, lead.estado, etapa)
+        return None
+
+    ahora = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    lead.estado = etapa
+    lead.respondido_el = lead.respondido_el or ahora
+    if nota:
+        lead.nota_respuesta = f"{lead.nota_respuesta} · {nota}" if lead.nota_respuesta else nota
+
+    registro = read_json(RESPUESTAS_FILE, []) or []
+    registro.append({
+        "id": lead.id, "nombre": lead.nombre, "tipo": etapa, "fecha": ahora, "nota": nota,
+        "canal": lead.canal, "enviado_el": lead.enviado_el, "nicho": lead.nicho,
+    })
+    write_json(RESPUESTAS_FILE, registro)
+    save_leads(COMPOSED_FILE, leads)
+    log.info("→ %s: %s", lead.etiqueta, etapa.replace("_", " "))
     return lead

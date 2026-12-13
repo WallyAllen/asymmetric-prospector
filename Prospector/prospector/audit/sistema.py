@@ -12,6 +12,17 @@ from urllib.parse import urlparse
 CRMS = {
     "tokko": ("tokkobroker.com",),
     "wasi": ("wasi.co",),
+    "inmovilla": ("inmovilla.com",),
+    "witei": ("witei.com",),
+    "mobilia": ("mobiliagestion.es", "mobilia.es"),
+    "inmoweb": ("inmoweb.es", "inmoweb.com"),
+    "habitatsoft": ("habitatsoft.com",),
+    "mediaelx": ("mediaelx.net",),
+    "kvcore": ("kvcore.com", "boldtrail.com"),
+    "sierrainteractive": ("sierrainteractive.com",),
+    "realgeeks": ("realgeeks.com",),
+    "luxurypresence": ("luxurypresence.com",),
+    "idxbroker": ("idxbroker.com",),
 }
 CONSTRUCTORES_POR_HOST = {
     "wix": ("wixstatic.com", "parastorage.com"),

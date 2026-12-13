@@ -24,6 +24,8 @@ portapapeles para pegarla. Lo que cambió respecto de la versión anterior:
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import subprocess
 import sys
 import urllib.parse
@@ -32,12 +34,21 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from prospector.config import COMPOSED_FILE, settings  # noqa: E402
+for _i, _arg in enumerate(sys.argv[1:], start=1):
+    if _arg == "--pais" and _i + 1 < len(sys.argv):
+        os.environ["PROSPECTOR_PAIS"] = sys.argv[_i + 1].strip().lower()
+        break
+    if _arg.startswith("--pais="):
+        os.environ["PROSPECTOR_PAIS"] = _arg.split("=", 1)[1].strip().lower()
+        break
+
+from prospector.config import COMPOSED_FILE, PAIS, PAISES_VALIDOS, settings  # noqa: E402
 from prospector.deliver import cola_whatsapp, cuota_whatsapp, registrar_whatsapp  # noqa: E402
 from prospector.deliver.whatsapp import SIN_WHATSAPP_NI_CELULAR  # noqa: E402
 from prospector.telefono import como_celular, para_whatsapp  # noqa: E402
 from prospector.storage import load_leads, to_absolute, upsert  # noqa: E402
 from prospector.utils import coincide_nicho  # noqa: E402
+from prospector.zonas import coincide_zona, estado_zona, zona_de  # noqa: E402
 
 def copiar_imagen(ruta: Path) -> bool:
     """Deja la captura en el portapapeles (solo Windows)."""
@@ -58,23 +69,48 @@ def main() -> int:
                         help="saltear las líneas fijas: solo celulares y WhatsApp publicados")
     parser.add_argument("--probar-no-verificados", action="store_true",
                         help="incluir teléfonos sin WhatsApp publicado; el chat puede no existir")
-    parser.add_argument("--solo", metavar="TELEFONOS",
-                        help="teléfonos de Maps separados por coma para limitar la tanda")
+    seleccion = parser.add_mutually_exclusive_group()
+    seleccion.add_argument("--solo", metavar="TELEFONOS",
+                           help="teléfonos de Maps separados por coma para limitar la tanda")
+    seleccion.add_argument("--lista", type=Path, metavar="ARCHIVO",
+                           help="archivo JSON con los IDs de los leads, en el orden de la tanda")
+    parser.add_argument("--listar", action="store_true",
+                        help="mostrar la selección sin abrir chats ni registrar envíos")
     parser.add_argument("--limite", type=int, help="tope para esta tanda, además del diario")
     parser.add_argument("--reintentar-celular", action="store_true",
                         help="los 'sin WhatsApp' cuyo fijo puede ser un celular sin 15: se abren con el 9")
+    parser.add_argument("--pais", choices=PAISES_VALIDOS, default=PAIS,
+                        help="campaña por país: ar (data/), es (data/es/) o us (data/us/)")
     parser.add_argument("--nicho", help="filtrar por parte de la búsqueda, sin distinguir tildes ni mayúsculas")
+    parser.add_argument("--zona", help="filtrar por zona horaria o alias (madrid, canarias, miami, texas, pacifico)")
+    parser.add_argument("--en-horario", action="store_true",
+                        help="dejar solo los prospectos cuya ventana comercial está abierta ahora")
     args = parser.parse_args()
+    ids_elegidos = None
+    if args.lista is not None:
+        try:
+            ids_elegidos = json.loads(args.lista.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError) as exc:
+            parser.error(f"no se pudo leer --lista: {exc}")
+        if not isinstance(ids_elegidos, list) or not all(
+                isinstance(id_lead, str) and id_lead.strip() for id_lead in ids_elegidos):
+            parser.error("--lista requiere un array JSON de IDs de leads")
 
     cfg = settings
     print("=" * 62)
-    print("  WHATSAPP · envío semi-manual")
+    print(f"  WHATSAPP · envío semi-manual ({PAIS.upper()})")
     print("=" * 62)
 
     leads = load_leads(COMPOSED_FILE)
     cola = cola_whatsapp(leads, cfg, permitir_no_verificados=args.probar_no_verificados,
                          reintentar_celular=args.reintentar_celular)
-    cola = [lead for lead in cola if coincide_nicho(lead.nicho, args.nicho)]
+    cola = [
+        lead for lead in cola
+        if coincide_nicho(lead.nicho, args.nicho) and coincide_zona(lead, args.zona)
+    ]
+    if args.en_horario and cola:
+        cuota_tmp = cuota_whatsapp(cfg)
+        cola = [l for l in cola if cuota_tmp.en_ventana(zona=zona_de(l))[0]]
     if args.solo:
         elegidos = {telefono.strip() for telefono in args.solo.split(",") if telefono.strip()}
         cola = [lead for lead in cola if lead.telefono in elegidos]
@@ -89,12 +125,22 @@ def main() -> int:
         antes = len(cola)
         cola = [l for l in cola if para_whatsapp(l, cfg.whatsapp.country_code).confianza >= 2]
         print(f"  --sin-fijos: {antes - len(cola)} líneas fijas fuera de esta tanda")
+    if ids_elegidos is not None:
+        por_id = {lead.id: lead for lead in cola}
+        cola = [por_id[id_lead] for id_lead in dict.fromkeys(ids_elegidos) if id_lead in por_id]
+        fuera = len(set(ids_elegidos) - por_id.keys())
+        if fuera:
+            print(f"  {fuera} IDs de la lista quedaron fuera de la cola pendiente.")
     if not cola:
         print("No hay mensajes de WhatsApp pendientes para esta selección.")
         return 0
+    if args.listar:
+        for i, lead in enumerate(cola[:args.limite or None], 1):
+            print(f"  {i}. {lead.etiqueta}")
+        return 0
 
     cuota = cuota_whatsapp(cfg)
-    en_ventana, motivo = cuota.en_ventana()
+    en_ventana, motivo = cuota.en_ventana(zona=zona_de(cola[0]))
     if not en_ventana:
         print(f"⚠  {motivo}.")
         if input("¿Seguir igual? (s/N): ").strip().lower() != "s":
@@ -125,9 +171,13 @@ def main() -> int:
             continue
 
         borrador = lead.email_draft
+        huso = zona_de(lead)
+        info_h = estado_zona(huso, start_h=cfg.whatsapp.window_start_h,
+                             end_h=cfg.whatsapp.window_end_h,
+                             skip_weekends=cfg.whatsapp.skip_weekends)
         print(f"[{i}/{len(tanda)}] {lead.etiqueta}")
         print(f"          score {lead.audit.score if lead.audit else '?'}/100 · "
-              f"{len(borrador.cuerpo.split())} palabras")
+              f"{len(borrador.cuerpo.split())} palabras · allá {info_h['hora_destino']} ({huso})")
         print(f"          +{numero.e164} · {numero.etiqueta}")
         if probo_celular:
             print("          ⚠ número con 9 agregado: mandalo SOLO si el chat es del negocio")

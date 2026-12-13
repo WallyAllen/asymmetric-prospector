@@ -11,6 +11,7 @@ import io
 from datetime import datetime
 from pathlib import Path
 
+from .calificacion import potencial_comercial, prioridad_oportunidad, resumen_reputacion
 from .config import AUDITED_FILE, COMPOSED_FILE, DATA_DIR
 from .logging_setup import get_logger
 from .models import Lead
@@ -88,12 +89,19 @@ def _tarjeta(lead: Lead) -> str:
     auditoria = lead.audit
     score = auditoria.score if auditoria else 0
     veredicto = auditoria.veredicto if auditoria else "sin_auditar"
+    potencial = potencial_comercial(lead)
+    reputacion = resumen_reputacion(lead)
 
     contacto = []
+    if reputacion:
+        contacto.append(f"<b>{e(reputacion)}</b>")
+    contacto.append(f"potencial {potencial}/100")
     if lead.email:
         contacto.append(e(lead.email))
     if lead.telefono:
         contacto.append(e(lead.telefono))
+    if lead.whatsapp_verificado or (auditoria and auditoria.metrics.whatsapp_web):
+        contacto.append("WhatsApp web")
     enlace = f'<a href="{e(lead.url)}" target="_blank">{e(lead.url)}</a>' if lead.url else "sin web"
 
     hallazgos = ""
@@ -161,19 +169,24 @@ def _tarjeta(lead: Lead) -> str:
 </article>"""
 
 
-def generar(destino: Path | None = None, minimo: int = 0, nicho: str | None = None) -> Path:
+def generar(destino: Path | None = None, minimo: int = 0,
+            nicho: str | None = None, zona: str | None = None) -> Path:
     from .utils import coincide_nicho
+    from .zonas import coincide_zona
     leads = merge_leads(load_leads(COMPOSED_FILE), load_leads(AUDITED_FILE))
     interesantes = [
         lead for lead in leads
         if lead.audit and lead.audit.score >= minimo and lead.estado != "descartado"
-        and coincide_nicho(lead.nicho, nicho)
+        and coincide_nicho(lead.nicho, nicho) and coincide_zona(lead, zona)
     ]
-    interesantes.sort(key=lambda l: -(l.audit.score if l.audit else 0))
+    interesantes.sort(
+        key=lambda l: (-prioridad_oportunidad(l), -(l.audit.score if l.audit else 0))
+    )
 
     con_email = sum(1 for l in interesantes if l.contactable)
     sin_web = sum(1 for l in interesantes if not l.url)
     criticos = sum(1 for l in interesantes if l.audit and l.audit.score >= 75)
+    alto_potencial = sum(1 for l in interesantes if potencial_comercial(l) >= 70)
 
     cuerpo = "".join(_tarjeta(lead) for lead in interesantes) or (
         '<p class="vacio">Todavía no hay leads auditados. Ejecuta <code>python -m prospector audit</code>.</p>'
@@ -183,9 +196,10 @@ def generar(destino: Path | None = None, minimo: int = 0, nicho: str | None = No
 <title>Prospector · informe</title><style>{CSS}</style></head><body>
 <header>
   <h1>Informe de prospección</h1>
-  <div class="sub">Generado el {datetime.now():%d/%m/%Y a las %H:%M}</div>
+  <div class="sub">Generado el {datetime.now():%d/%m/%Y a las %H:%M} · Ordenado por prioridad comercial + score técnico</div>
   <div class="kpis">
     <div class="kpi"><b>{len(interesantes)}</b><span>oportunidades</span></div>
+    <div class="kpi"><b>{alto_potencial}</b><span>alto potencial (70+)</span></div>
     <div class="kpi"><b>{criticos}</b><span>críticas (75+)</span></div>
     <div class="kpi"><b>{sin_web}</b><span>sin web</span></div>
     <div class="kpi"><b>{con_email}</b><span>contactables</span></div>

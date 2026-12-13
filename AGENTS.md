@@ -1,21 +1,26 @@
 # Instrucciones para agentes — raíz del workspace
 
-Este directorio contiene **tres cosas separadas**, cada una con su propio
+Este directorio contiene **proyectos separados**, cada uno con su propio
 repositorio git. La estructura completa y el porqué están en `ESTRUCTURA.md`:
 leelo antes de mover, crear o borrar carpetas.
 
 ```
-Landing/      vitrina: moldes de nicho, para mostrar y copiar        (repo PÚBLICO)
-Prospector/   sistema de prospección, código abierto                 (repo PÚBLICO)
-clientes/     un repo PRIVADO por cliente: el trabajo para alguien concreto
+Landing/        vitrina: moldes de nicho, para mostrar y copiar     (repo PÚBLICO)
+Prospector/     sistema de prospección, código abierto              (repo PÚBLICO)
+agencia/        web pública de la agencia + /panel privado          (repo PRIVADO)
+felipeborrazas/ sitio web personal de Felipe Borrazas (Astro)       (repo propio)
+clientes/       un repo PRIVADO por cliente: trabajo concreto       (repos PRIVADOS)
+Obsidian Vault/ bóveda de conocimiento y archivo (Adjuntos/)        (excluido de Git)
 ```
 
-El repo de esta carpeta raíz trackea **solo `Prospector/`**. `Landing/` y
-`clientes/` están ignorados acá porque tienen su propio historial. Nunca hagas
-`git add` de esas rutas desde la raíz.
+El repo de esta carpeta raíz trackea **solo `Prospector/`** (y los archivos de
+documentación/configuración de la raíz). `Landing/`, `clientes/`, `agencia/`,
+`felipeborrazas/` y `Obsidian Vault/` están ignorados acá porque tienen su propio
+historial o son privados. Nunca hagas `git add` de esas rutas desde la raíz.
 
-`Landing/` y cada cliente tienen sus propias instrucciones con el detalle de su
-arquitectura. Ver también `Landing/README.md` para la tabla de nichos.
+`Landing/`, `agencia/`, `felipeborrazas/` y cada cliente tienen sus propias
+instrucciones con el detalle de su arquitectura. Ver también `Landing/README.md`
+para la tabla de nichos.
 
 ## Dónde se guarda un boceto
 
@@ -48,16 +53,40 @@ No dónde vive el archivo: el hosting. Antes, demo en Vercel con `noindex` y URL
 descartable. Después, Cloudflare Pages en una cuenta a nombre del cliente, con
 su dominio. El detalle está en `ESTRUCTURA.md`.
 
+## Productos core y ciclo de traspaso comercial
+
+- **2 productos core:** el foco comercial actual está en **`inmobiliarias`**
+  (cartera activa, tasaciones, consultas con ficha identificada) y
+  **`desarrolladoras`** (emprendimientos/loteos con consulta por unidad o lote).
+  Los demás rubros de `Landing/nichos/` se conservan como catálogo de moldes.
+- **Ciclo de traspaso comercial:**
+  1. Oportunidad captada (`Prospector/` o `agencia/`) registrada con origen,
+     responsable y próxima acción.
+  2. Boceto o demo para prospecto concreto en `clientes/<cliente>/` (antes de
+     seña: `noindex` y URL descartable).
+  3. Validación previa de alcance/plazo/precio con quien entrega; cierre con
+     **alcance aceptado y seña acreditada**.
+  4. Traspaso a entrega con lo prometido, materiales, próximos pasos y
+     presentación al cliente.
+  5. Entrega y publicación en Cloudflare Pages a nombre del cliente con su
+     dominio.
+
 ## Privacidad
 
 `Landing/` y `Prospector/` están publicados en GitHub **a propósito**: son la
-vitrina y la herramienta. Lo que no se publica es la información de terceros.
+vitrina y la herramienta. Lo que no se publica es la información de terceros ni
+la operación interna:
 
 - Datos de leads (`Prospector/data/`): fuera, siempre. Hay un hook de pre-commit
   que corta el commit si se cuelan.
 - Trabajo de un cliente: en `clientes/`, repo privado. Nunca en `Landing/`.
-- Documentos internos de negocio (playbooks, precios, estrategia): fuera. El
-  `.gitignore` de la raíz lista los conocidos.
+- Operación de la agencia (`agencia/`): repo privado. Separa la web pública de
+  `/panel` privado protegido con **Cloudflare Access**. Marca y tarifas en
+  definición (`borrador_pendiente_fase_0`).
+- Sitio personal (`felipeborrazas/`): en propuestas sin permiso de marca no se
+  publica nombre ni logo (validado por `scripts/verificar-privacidad.mjs`).
+- Documentos internos de negocio (playbooks, precios, estrategia, `Obsidian Vault/`):
+  fuera. El `.gitignore` de la raíz lista los excluidos.
 
 Ante la duda: ¿te molestaría que un prospecto lo lea?
 

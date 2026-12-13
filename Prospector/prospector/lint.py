@@ -40,11 +40,14 @@ _CREDENCIAL = re.compile(r"\b(unlp|uba|utn|universidad|facultad|estudiante|carre
 # no entra en las métricas: si entrara, el lint seguiría marcando en rojo
 # defectos que ya no se pueden tocar y taparía el estado real de la cola.
 ENVIADOS = {"enviado", "enviado_whatsapp", "rebotado"}
+FUERA_DE_COLA = ENVIADOS | {"respondido", "boceto_enviado", "propuesta_enviada", "baja", "sin_whatsapp", "descartado"}
 
 
 def _canal(lead: Lead) -> str:
-    if lead.email_draft and lead.email_draft.generado_por.startswith("plantilla-whatsapp"):
+    if lead.email_draft and "whatsapp" in lead.email_draft.generado_por:
         return "whatsapp"
+    if lead.canal in {"email", "whatsapp"}:
+        return lead.canal
     return "whatsapp" if (not lead.contactable and lead.telefono) else "email"
 
 
@@ -167,13 +170,13 @@ def informe(leads: list[Lead] | None = None) -> str:
         "  LINT DE REDACCIÓN — mide el corpus, no un mensaje suelto",
         "  " + "=" * 62,
     ]
-    en_cola = [l for l in con_borrador if l.estado not in ENVIADOS]
+    en_cola = [l for l in con_borrador if l.estado not in FUERA_DE_COLA]
     enviados = len(con_borrador) - len(en_cola)
     motores = Counter(l.email_draft.generado_por for l in en_cola)
     lineas.append(f"  {len(en_cola)} borradores en cola · " +
                   " · ".join(f"{v} {k}" for k, v in motores.most_common()))
     if enviados:
-        lineas.append(f"  ({enviados} ya enviados, no se miden: su texto no se puede cambiar)")
+        lineas.append(f"  ({enviados} fuera de cola, no se miden: enviados o contactos cerrados)")
 
     for canal in ("email", "whatsapp"):
         _bloque(canal, [l for l in en_cola if _canal(l) == canal], lineas)

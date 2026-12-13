@@ -4,8 +4,9 @@ from __future__ import annotations
 import sys
 from datetime import datetime, time
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
-from ..config import MailSettings, WhatsAppSettings
+from ..config import ZONA_HORARIA, MailSettings, WhatsAppSettings
 from ..storage import read_json, write_json
 
 
@@ -53,14 +54,17 @@ class Quota:
         self.registro[self.hoy] = self.enviados_hoy + 1
         write_json(self.ruta, self.registro)
 
-    def en_ventana(self, momento: datetime | None = None) -> tuple[bool, str]:
-        ahora = momento or datetime.now()
+    def en_ventana(self, momento: datetime | None = None, zona: str | None = None) -> tuple[bool, str]:
+        huso = zona or ZONA_HORARIA
+        tz = ZoneInfo(huso)
+        ahora = momento.astimezone(tz) if (momento and momento.tzinfo) else (momento or datetime.now(tz))
         if self.cfg.skip_weekends and ahora.weekday() >= 5:
-            return False, "es fin de semana (un mensaje de trabajo el sábado se lee peor)"
+            return False, f"es fin de semana en {huso} (un mensaje de trabajo el sábado se lee peor)"
         inicio = time(self.cfg.window_start_h, 0)
         fin = time(self.cfg.window_end_h, 0)
         if not (inicio <= ahora.time() <= fin):
             return False, (
-                f"fuera de la ventana de envío ({self.cfg.window_start_h}:00-{self.cfg.window_end_h}:00)"
+                f"fuera de la ventana de envío ({self.cfg.window_start_h}:00-{self.cfg.window_end_h}:00"
+                f" hora de {huso}; allá son las {ahora:%H:%M})"
             )
         return True, ""

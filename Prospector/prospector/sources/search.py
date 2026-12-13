@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from urllib.parse import parse_qs, urlparse
 
+from ..calificacion import es_corporacion_o_franquicia
 from ..logging_setup import get_logger
 from ..models import Lead
 from ..utils import is_directory, normalize_url, negocio_domain
@@ -30,8 +31,10 @@ def mine_search_engine(query: str, cfg, paginas: int = 2) -> list[Lead]:
     from scrapling.fetchers import Fetcher
 
     encontrados: dict[str, Lead] = {}
+    region = "us-en" if getattr(cfg, "maps_lang", "es") == "en" else "es-es"
+    filtrar_corp = getattr(cfg, "skip_franchises", True)
     for pagina in range(paginas):
-        data = {"q": query, "s": str(pagina * 30), "kl": "es-es"}
+        data = {"q": query, "s": str(pagina * 30), "kl": region}
         try:
             respuesta = Fetcher.post(ENDPOINT, data=data)
         except Exception as exc:  # noqa: BLE001
@@ -47,6 +50,8 @@ def mine_search_engine(query: str, cfg, paginas: int = 2) -> list[Lead]:
                 continue
             # Nos quedamos con la home: es lo que auditaremos.
             home = f"https://{dominio}"
+            if filtrar_corp and es_corporacion_o_franquicia(dominio, home):
+                continue
             encontrados[dominio] = Lead(
                 nombre=dominio, url=home, nicho=query, fuente="buscador"
             )

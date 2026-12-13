@@ -12,18 +12,20 @@ from datetime import date
 
 from ..audit.sistema import perfil_sistema
 from ..models import EmailDraft, Lead
+from ..utils import dialecto_de
 from . import emprendimiento as emp
 from .lexicon import (ASUNTOS_VIDRIERA, UNIDADES, CIERRE_INACCESIBLE, CIERRE_MAIL_V6, CONSECUENCIA_INMOBILIARIA,
                       GENERICO, NOMBRE_SISTEMA, OBSERVACION, OFERTA, PROPIEDADES_MAIL_V6, PRESENTACIONES_MAIL_V6, QUE_HAGO_MAIL_V6, REPUTACION_MAIL_V6,
                       SALUDOS_MAIL_V6, VERBO, VERBO_CELU, elegir, rubro_de)
 from .whatsapp import OFERTAS_CON_WEB, MAX_DIAS_AUDITORIA, _auditoria_vieja, _segundos, estilo_felipe, hallazgo_generico, regla_toque1
-from .writer import asunto_para, dominio_de, limpiar, reputacion, validar
+from .writer import WEB_FELIPE, asunto_para, dominio_de, limpiar, reputacion, validar
 
 VERSION_MAIL = "plantilla-mail-v6"
 
 
 def firma_v6(cfg, oficio="webs para inmobiliarias") -> str:
-    lineas = [cfg.sender_name, oficio[0].upper() + oficio[1:], cfg.sender_site, cfg.sender_phone]
+    web = "" if WEB_FELIPE in cfg.sender_site.lower() else WEB_FELIPE
+    lineas = [cfg.sender_name, oficio[0].upper() + oficio[1:], cfg.sender_site, web, cfg.sender_phone]
     return "\n".join(l for l in lineas if l)
 
 
@@ -41,7 +43,7 @@ def componer_mail_emprendimiento(lead: Lead, cfg) -> EmailDraft:
     u = UNIDADES[rubro_de(lead.nicho, nombre=lead.nombre).plural][0]
     cuerpo = "\n\n".join(bloques) + "\n\n" + firma_v6(cfg, oficio)
     return EmailDraft(asunto=estilo_felipe(elegir(ASUNTOS_VIDRIERA, lead.id, "asunto").format(u=u)),
-                      cuerpo=estilo_felipe(limpiar(cuerpo)), generado_por=VERSION_MAIL,
+                      cuerpo=estilo_felipe(limpiar(cuerpo, dialecto_de(lead))), generado_por=VERSION_MAIL,
                       regla="vidriera")
 
 
@@ -83,7 +85,7 @@ def componer_mail_v6(lead: Lead, cfg) -> EmailDraft:
                    f"{oferta} {elegir(CIERRE_MAIL_V6, lead.id, 'cierre_mail')}"]
     cuerpo = "\n\n".join(bloques) + "\n\n" + firma_v6(cfg, oficio)
     return EmailDraft(asunto=estilo_felipe(asunto_para(lead, principal)),
-                      cuerpo=estilo_felipe(limpiar(cuerpo)), generado_por=VERSION_MAIL,
+                      cuerpo=estilo_felipe(limpiar(cuerpo, dialecto_de(lead))), generado_por=VERSION_MAIL,
                       regla=regla, sistema=sistema)
 
 

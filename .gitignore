@@ -1,10 +1,11 @@
 # ============================================================
 # Repo raiz del workspace = SOLO Prospector.
-# Landing/ y clientes/ son repositorios independientes: git
-# no debe mirarlos desde aca (ver ESTRUCTURA.md).
+# Landing/, clientes/, agencia/ y felipeborrazas/ son repositorios
+# independientes: git no debe mirarlos desde aca (ver ESTRUCTURA.md).
 # ============================================================
 /Landing/
 /clientes/
+/agencia/
 /felipeborrazas/
 
 # Entornos virtuales y secretos
@@ -24,8 +25,11 @@ Prospector/data/01_raw/*.json
 Prospector/data/02_audited/*.json
 Prospector/data/03_composed/*.json
 Prospector/data/04_sent/*.json
+Prospector/data/04_sent/*.txt
 Prospector/data/05_whatsapp/
 Prospector/data/screenshots/*.png
+Prospector/data/es/
+Prospector/data/us/
 
 # ------------------------------------------------------------
 # Documentos internos de negocio: NO se publican.
@@ -42,11 +46,13 @@ Prospector/corey_skill.md
 Prospector/tfy_skill.md
 
 # Configuracion local de agentes
-.claude/settings.local.json
+/.claude/
 Prospector/.claude/settings.local.json
 
-# Playwright y Scrapling caches locales
+# Playwright, Wrangler y Scrapling caches locales
 .playwright/
+.playwright-cli/
+.wrangler/
 
 # Boveda privada de contexto, clientes y aprendizajes
 /Obsidian Vault/

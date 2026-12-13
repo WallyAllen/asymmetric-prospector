@@ -34,15 +34,17 @@ from dataclasses import dataclass
 from urllib.parse import parse_qs, urlparse
 
 # Países donde el móvil lleva un dígito extra después del código de país.
-# Argentina intercala un 9; España, México (hoy) y el resto de esta lista no.
+# Argentina intercala un 9; España y EE. UU. no.
 _MOVIL_NACIONAL = {"54": "9"}
 
-# Largo del número nacional (área + abonado, sin 0 ni 15). En Argentina es
-# siempre 10. Sin este control, el 12/11/2026 había 34 números de la cola de
-# WhatsApp con 7 a 13 dígitos: sin característica ("4239-3700" → 54 4239 3700,
-# el número de otro) o con la altura de la dirección pegada adelante.
-_LARGO_NACIONAL = {"54": 10}
-_NO_GEOGRAFICOS = {"54": ("800", "810", "600", "610")}
+# Largo del número nacional (área + abonado, sin 0 ni 15).
+# Argentina: 10 · España: 9 · EE. UU. / NANP: 10.
+_LARGO_NACIONAL = {"54": 10, "34": 9, "1": 10}
+_NO_GEOGRAFICOS = {
+    "54": ("800", "810", "600", "610"),
+    "34": ("800", "900", "901", "902"),
+    "1": ("800", "888", "877", "866", "855", "844", "833"),
+}
 
 # Un E.164 sin el "+" tiene entre 8 y 15 dígitos.
 _LARGO_MIN, _LARGO_MAX = 8, 15
@@ -98,6 +100,27 @@ def _digitos(crudo: str | None) -> tuple[str, bool]:
     return solo, False
 
 
+def _clasificar_nacional(cc: str, nacional: str) -> str | None:
+    """Devuelve 'movil', 'fijo' o None si el número nacional es inválido."""
+    largo = _LARGO_NACIONAL.get(cc)
+    if largo and len(nacional) != largo:
+        return None
+    if cc in _NO_GEOGRAFICOS and nacional.startswith(_NO_GEOGRAFICOS[cc]):
+        return None
+    if cc == "34":
+        if nacional[0] in "67":
+            return "movil"
+        if nacional[0] in "89":
+            return "fijo"
+        return None
+    if cc == "1":
+        # Plan NANP: área [2-9]XX y central [2-9]XX. Móvil y fijo no se distinguen.
+        if nacional[0] in "01" or nacional[3] in "01":
+            return None
+        return "fijo"
+    return "fijo"
+
+
 def normalizar(crudo: str | None, cc: str = "54") -> Telefono:
     """Un teléfono en cualquier formato → E.164 sin "+", sin inventar dígitos."""
     digitos, internacional = _digitos(crudo)
@@ -105,8 +128,9 @@ def normalizar(crudo: str | None, cc: str = "54") -> Telefono:
         return SIN_TELEFONO
 
     movil = _MOVIL_NACIONAL.get(cc, "")
+    largo_esperado = _LARGO_NACIONAL.get(cc, 9)
 
-    if internacional or digitos.startswith(cc) and len(digitos) >= len(cc) + 9:
+    if internacional or (digitos.startswith(cc) and len(digitos) >= len(cc) + largo_esperado):
         if not digitos.startswith(cc):
             # Otro país: se respeta tal cual, no se le aplica el plan local.
             return _acotar(digitos, "internacional")
@@ -116,9 +140,8 @@ def normalizar(crudo: str | None, cc: str = "54") -> Telefono:
             if largo and len(resto) != largo + len(movil):
                 return SIN_TELEFONO
             return _acotar(digitos, "movil")
-        if largo and len(resto) != largo:
-            return SIN_TELEFONO
-        return _acotar(digitos, "fijo")
+        tipo = _clasificar_nacional(cc, resto)
+        return _acotar(digitos, tipo) if tipo else SIN_TELEFONO
 
     nacional = digitos.lstrip("0")     # el 0 es prefijo de larga distancia
     if not nacional:
@@ -132,17 +155,10 @@ def normalizar(crudo: str | None, cc: str = "54") -> Telefono:
         area, abonado = coincidencia.groups()
         return _acotar(f"{cc}{movil}{area}{abonado}", "movil")
 
-    largo = _LARGO_NACIONAL.get(cc)
-    if largo and len(nacional) != largo:
+    tipo = _clasificar_nacional(cc, nacional)
+    if not tipo:
         return SIN_TELEFONO
-    # 0800, 0810, 0600, 0610: líneas no geográficas, no tienen WhatsApp. Con
-    # el 9 del reintento, el 12/11/2026 un 0810 se abrió como +54 9 810…
-    if cc in _NO_GEOGRAFICOS and nacional.startswith(_NO_GEOGRAFICOS[cc]):
-        return SIN_TELEFONO
-
-    # Sin 15 y sin prefijo internacional: es una línea fija. NO se le pone el
-    # 9: eso no da el celular del negocio, da el de otra persona.
-    return _acotar(f"{cc}{nacional}", "fijo")
+    return _acotar(f"{cc}{nacional}", tipo)
 
 
 def _acotar(digitos: str, tipo: str) -> Telefono:
@@ -168,7 +184,10 @@ def de_enlace_whatsapp(href: str | None) -> Telefono:
     digitos = re.sub(r"\D", "", crudo)
     if not (_LARGO_MIN <= len(digitos) <= _LARGO_MAX):
         return SIN_TELEFONO
-    tipo = "movil" if digitos.startswith("549") else "fijo"
+    es_movil = digitos.startswith("549") or (
+        digitos.startswith("34") and len(digitos) == 11 and digitos[2] in "67"
+    )
+    tipo = "movil" if es_movil else "fijo"
     return Telefono(digitos, tipo, verificado=True)
 
 

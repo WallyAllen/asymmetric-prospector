@@ -255,7 +255,7 @@ def cuota(cfg: Settings = settings) -> Quota:
 
 # ─────────────────────────────── Registro ───────────────────────────────
 
-def registrar_envio(lead: Lead) -> None:
+def registrar_envio(lead: Lead, *, sync_panel: bool = True) -> None:
     """Deja rastro del contacto: sin esto no hay forma de medir el canal.
 
     Se guarda `message_id` no porque WhatsApp lo dé, sino para que el formato
@@ -269,7 +269,7 @@ def registrar_envio(lead: Lead) -> None:
         "id": lead.id,
         "nombre": lead.nombre,
         "telefono": lead.telefono,
-        "e164": para_whatsapp(lead).e164,
+        "e164": para_whatsapp(lead, settings.whatsapp.country_code).e164,
         "url": lead.url,
         "nicho": lead.nicho,
         "score": lead.audit.score if lead.audit else None,
@@ -284,6 +284,15 @@ def registrar_envio(lead: Lead) -> None:
     lead.estado = "enviado_whatsapp"
     lead.canal = "whatsapp"
     lead.enviado_el = ahora
+    if sync_panel:
+        try:
+            from ..integrations import agency_panel
+
+            res = agency_panel.send_to_panel(lead)
+            if res.ok and res.sent:
+                agency_panel.flush_outbox()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def ya_enviados() -> set[str]:

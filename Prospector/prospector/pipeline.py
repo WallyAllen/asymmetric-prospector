@@ -8,6 +8,11 @@ from __future__ import annotations
 import asyncio
 
 from .audit import auditar
+from .calificacion import (
+    es_corporacion_o_franquicia,
+    potencial_comercial,
+    prioridad_oportunidad,
+)
 from .compose import redactar_mail_v6, redactar_whatsapp
 from .compose.emprendimiento import oportunidad as oportunidad_emprendimiento
 from .config import (AUDITED_FILE, COMPOSED_FILE, RAW_FILE, Settings, ensure_dirs, settings)
@@ -17,6 +22,7 @@ from .models import Lead
 from .sources import enrich_contacts, mine_google_maps, mine_search_engine
 from .storage import load_leads, merge_leads, save_leads
 from .utils import coincide_nicho, negocio_domain, registrable_domain
+from .zonas import coincide_zona, zona_de
 
 log = get_logger("pipeline")
 
@@ -52,6 +58,8 @@ def minar(query: str, cfg: Settings = settings, fuente: str = "maps", enriquecer
     for lead in nuevos:
         if negocio_domain(lead.url) in ids_tiendas:
             lead.id = ids_tiendas[negocio_domain(lead.url)]
+        if not lead.zona_horaria:
+            lead.zona_horaria = zona_de(lead)
 
     quiere_enriquecer = cfg.mining.fetch_contacts if enriquecer is None else enriquecer
     if quiere_enriquecer:
@@ -67,6 +75,22 @@ def minar(query: str, cfg: Settings = settings, fuente: str = "maps", enriquecer
         nuevos = asyncio.run(
             enrich_contacts(nuevos, cfg.mining, on_lead_done=_guardar_progreso)
         )
+        if cfg.mining.skip_franchises:
+            # Algunas franquicias usan dominio local propio pero correo central
+            # (p. ej. @engelvoelkers.com o @remax.es): se filtran al descubrirlo.
+            filtrados = []
+            ids_descartados: set[str] = set()
+            for lead in nuevos:
+                marca = es_corporacion_o_franquicia(lead.nombre, lead.url, lead.email)
+                if marca:
+                    log.info("  Descartada franquicia tras leer correo (%s → %s)", lead.etiqueta, marca)
+                    ids_descartados.add(lead.id)
+                else:
+                    filtrados.append(lead)
+            if ids_descartados:
+                nuevos = filtrados
+                existentes_limpios = [l for l in load_leads(RAW_FILE) if l.id not in ids_descartados]
+                save_leads(RAW_FILE, existentes_limpios)
 
     leads = merge_leads(load_leads(RAW_FILE), nuevos)
     save_leads(RAW_FILE, leads)
@@ -77,7 +101,8 @@ def minar(query: str, cfg: Settings = settings, fuente: str = "maps", enriquecer
     return leads
 
 
-def enriquecer_contactos(cfg: Settings = settings, nicho: str | None = None) -> list[Lead]:
+def enriquecer_contactos(cfg: Settings = settings, nicho: str | None = None,
+                         zona: str | None = None) -> list[Lead]:
     """Segunda pasada de contacto sobre lo ya minado."""
     ensure_dirs()
     leads = load_leads(RAW_FILE)
@@ -87,7 +112,7 @@ def enriquecer_contactos(cfg: Settings = settings, nicho: str | None = None) -> 
         # corte de red) se pierde CADA email ya encontrado hasta ese momento.
         save_leads(RAW_FILE, merge_leads(load_leads(RAW_FILE), leads_actuales))
 
-    objetivo = [l for l in leads if coincide_nicho(l.nicho, nicho)]
+    objetivo = [l for l in leads if coincide_nicho(l.nicho, nicho) and coincide_zona(l, zona)]
     asyncio.run(enrich_contacts(objetivo, cfg.mining, on_lead_done=_guardar_progreso))
     save_leads(RAW_FILE, leads)
     _resumen(leads, "Enriquecido")
@@ -98,14 +123,17 @@ def enriquecer_contactos(cfg: Settings = settings, nicho: str | None = None) -> 
 
 def auditar_leads(cfg: Settings = settings, forzar: bool = False, limite: int | None = None,
                   solo_veredicto: str | None = None, reanudar: bool = False,
-                  nicho: str | None = None) -> list[Lead]:
+                  nicho: str | None = None, zona: str | None = None) -> list[Lead]:
     ensure_dirs()
     crudos = load_leads(RAW_FILE)
     auditados = load_leads(AUDITED_FILE)
     leads = merge_leads(auditados, crudos)
 
     # Preservamos el trabajo previo: merge_leads da prioridad al lead ya auditado.
-    objetivo = [l for l in leads if coincide_nicho(l.nicho, nicho)]
+    # Ordenamos por potencial comercial para que `--limite N` audite primero los
+    # negocios mejor posicionados para cerrar.
+    objetivo = [l for l in leads if coincide_nicho(l.nicho, nicho) and coincide_zona(l, zona)]
+    objetivo.sort(key=lambda l: -potencial_comercial(l))
     def guardar(_parcial) -> None:
         save_leads(AUDITED_FILE, leads)
 
@@ -116,18 +144,21 @@ def auditar_leads(cfg: Settings = settings, forzar: bool = False, limite: int | 
     _resumen(objetivo, "Auditoría")
     calificados = [l for l in objetivo if l.estado == "auditado" and l.audit]
     if calificados:
-        mejor = max(calificados, key=lambda l: l.audit.score)
-        log.info("  Mejor oportunidad: %s (score %d)", mejor.etiqueta, mejor.audit.score)
+        mejor = max(calificados, key=lambda l: (prioridad_oportunidad(l), l.audit.score))
+        log.info(
+            "  Mejor oportunidad: %s (score %d · potencial %d/100)",
+            mejor.etiqueta, mejor.audit.score, potencial_comercial(mejor),
+        )
     return leads
 
 
 # ─────────────────────────────── Etapa 3 ───────────────────────────────
 
 def redactar_correos(cfg: Settings = settings, forzar: bool = False,
-                    nicho: str | None = None) -> list[Lead]:
+                    nicho: str | None = None, zona: str | None = None) -> list[Lead]:
     ensure_dirs()
     leads = merge_leads(load_leads(COMPOSED_FILE), load_leads(AUDITED_FILE))
-    objetivo = [l for l in leads if coincide_nicho(l.nicho, nicho)]
+    objetivo = [l for l in leads if coincide_nicho(l.nicho, nicho) and coincide_zona(l, zona)]
     for lead in objetivo:
         # Spec 013: una vidriera de desarrolladora funciona (score bajo) y es justo
         # a quien se le escribe; si se descartó por score antes, vuelve a la cola.
@@ -154,10 +185,10 @@ def redactar_correos(cfg: Settings = settings, forzar: bool = False,
 # ─────────────────────────────── Etapa 4 ───────────────────────────────
 
 def enviar_correos(cfg: Settings = settings, simular: bool = True, limite: int | None = None,
-                   nicho: str | None = None) -> list[Lead]:
+                   nicho: str | None = None, zona: str | None = None) -> list[Lead]:
     ensure_dirs()
     leads = load_leads(COMPOSED_FILE)
-    objetivo = [l for l in leads if coincide_nicho(l.nicho, nicho)]
+    objetivo = [l for l in leads if coincide_nicho(l.nicho, nicho) and coincide_zona(l, zona)]
     enviar(objetivo, cfg, simular=simular, limite=limite)
     save_leads(COMPOSED_FILE, leads)
     return leads

@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Prospector</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --fondo: #f4f2ee; --panel: #fbfaf8; --tarjeta: #fff; --texto: #1f2421; --suave: #6b716d;
+    --linea: #e6e2da; --marca: #2f5d50; --marca-hover: #264d42; --marca-suave: #e3eeea;
+    --ok: #2e7d4f; --ok-suave: #e2f3e8; --aviso: #9a6a12; --aviso-suave: #fbf0d9;
+    --no: #a1503a; --no-suave: #f7e6e0; --radio: 18px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fondo: #141816; --panel: #191d1b; --tarjeta: #1f2421; --texto: #eceeec; --suave: #9aa29d;
+      --linea: #2d3330; --marca: #6fb39c; --marca-hover: #85c4ae; --marca-suave: #22332d;
+      --ok: #7fcf9c; --ok-suave: #1f3428; --aviso: #e3b664; --aviso-suave: #3a301b;
+      --no: #e59a82; --no-suave: #3a2620;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 15px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; background: var(--fondo); color: var(--texto); display: flex; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  svg { width: 20px; height: 20px; flex: none; }
+
+  /* Barra lateral */
+  nav { width: 232px; background: var(--panel); border-right: 1px solid var(--linea); padding: 22px 14px; display: flex; flex-direction: column; gap: 4px; flex: none; }
+  .marca { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 17px; padding: 0 10px 18px; }
+  .marca .logo { width: 34px; height: 34px; border-radius: 11px; background: var(--marca); display: grid; place-items: center; color: #fff; }
+  nav button.ir { display: flex; align-items: center; gap: 12px; border: 0; background: none; padding: 11px 12px; border-radius: 12px; cursor: pointer; text-align: left; color: var(--suave); }
+  nav button.ir:hover { background: var(--marca-suave); color: var(--texto); }
+  nav button.ir.activo { background: var(--marca-suave); color: var(--marca); font-weight: 600; }
+  nav .contador { margin-left: auto; background: var(--marca); color: #fff; border-radius: 999px; font-size: 12px; padding: 1px 8px; }
+  .relojes { display: flex; flex-direction: column; gap: 8px; }
+  .reloj { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; }
+  .reloj .punto, .estado-equipo .punto { width: 9px; height: 9px; border-radius: 50%; background: var(--no); flex: none; }
+  .reloj .punto.ok, .estado-equipo .punto.ok { background: var(--ok); }
+  .estado-equipo .punto.aviso { background: var(--aviso); }
+  .estado-equipo { margin-top: auto; margin-bottom: 10px; display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--linea); background: var(--tarjeta); cursor: pointer; text-align: left; font-size: 13px; color: var(--suave); }
+  .estado-equipo:hover { border-color: var(--marca); color: var(--texto); }
+  .reloj b { font-weight: 600; margin-left: auto; font-variant-numeric: tabular-nums; }
+  .reloj small { color: var(--suave); }
+
+  main { flex: 1; overflow: auto; }
+  .vista { max-width: 1060px; margin: 0 auto; padding: 34px 36px 60px; }
+  .vista[hidden] { display: none; }
+  h1 { font-size: 26px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .bajada { color: var(--suave); margin: 0 0 26px; }
+  h2 { font-size: 17px; font-weight: 600; margin: 34px 0 12px; }
+
+  .tarjeta { background: var(--tarjeta); border: 1px solid var(--linea); border-radius: var(--radio); padding: 24px; }
+  .campo { display: flex; flex-direction: column; gap: 7px; }
+  .campo > span { font-weight: 600; font-size: 14px; }
+  .campo small { color: var(--suave); }
+  input[type=text], input[type=url], input[type=password], input[type=search], select, textarea { background: var(--fondo); border: 1px solid var(--linea); border-radius: 12px; padding: 11px 14px; outline: none; width: 100%; }
+  input:focus, select:focus, textarea:focus { border-color: var(--marca); }
+  textarea { resize: vertical; min-height: 200px; line-height: 1.55; }
+  .fila-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+
+  .paises { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .pais { border: 1.5px solid var(--linea); background: var(--tarjeta); border-radius: 16px; padding: 14px 16px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+  .pais:hover { border-color: var(--marca); }
+  .pais.activo { border-color: var(--marca); background: var(--marca-suave); }
+  .pais b { font-size: 16px; }
+  .pais small { color: var(--suave); }
+
+  .opciones { display: flex; gap: 8px; flex-wrap: wrap; }
+  .opcion { border: 1px solid var(--linea); background: var(--tarjeta); border-radius: 999px; padding: 7px 15px; cursor: pointer; }
+  .opcion.activo { background: var(--marca); border-color: var(--marca); color: #fff; }
+
+  .boton { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--linea); background: var(--tarjeta); border-radius: 999px; padding: 10px 18px; cursor: pointer; font-weight: 500; white-space: nowrap; }
+  .boton:hover { border-color: var(--marca); }
+  .boton.primario { background: var(--marca); border-color: var(--marca); color: #fff; }
+  .boton.primario:hover { background: var(--marca-hover); }
+  .boton.grande { padding: 13px 26px; font-size: 16px; }
+  .boton.chico { padding: 6px 13px; font-size: 14px; }
+  .boton.peligro { color: var(--no); }
+  .boton:disabled { opacity: .5; cursor: default; }
+  .acciones { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+  /* Progreso */
+  .pasos { display: flex; flex-direction: column; gap: 12px; margin: 6px 0 18px; }
+  .paso { display: flex; align-items: center; gap: 12px; color: var(--suave); }
+  .paso .marca-paso { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--linea); display: grid; place-items: center; flex: none; }
+  .paso.hecho { color: var(--texto); }
+  .paso.hecho .marca-paso { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .paso.actual { color: var(--texto); font-weight: 600; }
+  .paso.actual .marca-paso { border-color: var(--marca); border-top-color: transparent; animation: gira 0.9s linear infinite; }
+  @keyframes gira { to { transform: rotate(360deg); } }
+  .registro { background: var(--fondo); border-radius: 12px; padding: 12px 14px; font-size: 13px; color: var(--suave); max-height: 150px; overflow: auto; white-space: pre-wrap; }
+  .resultado { font-weight: 600; margin-bottom: 14px; }
+
+  /* Búsquedas anteriores */
+  .busquedas { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .busqueda { background: var(--tarjeta); border: 1px solid var(--linea); border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .busqueda b { font-weight: 600; }
+  .datos { display: flex; gap: 14px; color: var(--suave); font-size: 14px; flex-wrap: wrap; }
+  .datos strong { color: var(--texto); font-weight: 600; }
+
+  /* Contactar */
+  .aviso { border-radius: 14px; padding: 12px 16px; display: flex; gap: 10px; align-items: center; margin-bottom: 16px; }
+  .aviso.ok { background: var(--ok-suave); color: var(--ok); }
+  .aviso.no { background: var(--aviso-suave); color: var(--aviso); }
+  .aviso.info { background: var(--marca-suave); color: var(--marca); }
+  .contacto { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; }
+  .encabezado-lead { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
+  .encabezado-lead h3 { margin: 0; font-size: 21px; font-weight: 600; }
+  .sub { color: var(--suave); font-size: 14px; }
+  .chip { border-radius: 999px; padding: 3px 11px; font-size: 13px; white-space: nowrap; display: inline-block; }
+  .chip.gris { background: var(--marca-suave); color: var(--marca); }
+  .chip.ok { background: var(--ok-suave); color: var(--ok); }
+  .chip.no { background: var(--no-suave); color: var(--no); }
+  .por-que { display: flex; flex-direction: column; gap: 10px; }
+  .hallazgo { background: var(--fondo); border-radius: 14px; padding: 12px 14px; }
+  .hallazgo b { display: block; font-weight: 600; margin-bottom: 2px; }
+  .hallazgo span { color: var(--suave); font-size: 14px; }
+  .pregunta { margin-top: 16px; padding: 16px; background: var(--marca-suave); border-radius: 14px; }
+  .pregunta p { margin: 0 0 10px; font-weight: 600; }
+  .navegar { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; color: var(--suave); }
+  .vacio { text-align: center; padding: 60px 20px; color: var(--suave); }
+  .vacio b { display: block; color: var(--texto); font-size: 18px; margin-bottom: 6px; }
+
+  /* Leads */
+  .filtros { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .filtros select, .filtros input { width: auto; border-radius: 999px; padding: 8px 14px; background: var(--tarjeta); }
+  .filtros input { min-width: 240px; }
+  .tabla { background: var(--tarjeta); border: 1px solid var(--linea); border-radius: var(--radio); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 600; color: var(--suave); font-size: 13px; padding: 12px 14px; border-bottom: 1px solid var(--linea); cursor: pointer; white-space: nowrap; }
+  td { padding: 12px 14px; border-bottom: 1px solid var(--linea); }
+  tr.fila { cursor: pointer; }
+  tr.fila:hover td { background: var(--marca-suave); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .iconos { display: flex; gap: 6px; color: var(--linea); }
+  .iconos svg { width: 17px; height: 17px; }
+  .iconos .si { color: var(--marca); }
+
+  /* Panel lateral de detalle */
+  .velo { position: fixed; inset: 0; background: rgba(0,0,0,.25); }
+  .cajon { position: fixed; top: 0; right: 0; bottom: 0; width: 460px; max-width: 100%; background: var(--tarjeta); border-left: 1px solid var(--linea); padding: 26px; overflow: auto; box-shadow: -10px 0 30px rgba(0,0,0,.08); }
+  .cajon h3 { margin: 0 0 4px; font-size: 20px; }
+  .cajon h4 { margin: 22px 0 8px; font-size: 14px; color: var(--suave); font-weight: 600; }
+  .cerrar { float: right; border: 0; background: none; cursor: pointer; color: var(--suave); padding: 4px; }
+  .borrador { white-space: pre-wrap; background: var(--fondo); border-radius: 14px; padding: 14px; }
+
+  .aviso-flotante { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--texto); color: var(--fondo); padding: 11px 20px; border-radius: 999px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .aviso-flotante.ver { opacity: 1; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="marca"><span class="logo" data-icono="lupa"></span>Prospector</div>
+  <button class="ir activo" data-vista="buscar"><span data-icono="lupa"></span>Buscar</button>
+  <button class="ir" data-vista="contactar"><span data-icono="charla"></span>Contactar<span class="contador" id="cuentaPendientes" hidden></span></button>
+  <button class="ir" data-vista="leads"><span data-icono="lista"></span>Todos los leads</button>
+  <button class="ir" data-vista="equipo"><span data-icono="equipo"></span>Equipo</button>
+  <button class="estado-equipo" id="badgeEquipo" type="button" title="Estado de sincronización del equipo"><span class="punto" id="badgeEquipoPunto"></span><span id="badgeEquipoTexto">Sin conectar</span></button>
+  <div class="relojes" id="relojes"></div>
+</nav>
+
+<main>
+  <!-- ───────── Buscar ───────── -->
+  <section class="vista" id="vista-buscar">
+    <h1>Buscar negocios</h1>
+    <p class="bajada">Elegí país, rubro y zona. La app busca en Google Maps, revisa sus webs y les escribe el primer mensaje. Vos solo revisás y mandás.</p>
+
+    <div class="tarjeta" id="formulario">
+      <div class="campo"><span>País</span>
+        <div class="paises" id="paisesBuscar"></div>
+      </div>
+      <div class="fila-campos">
+        <label class="campo"><span>¿Qué tipo de negocio?</span>
+          <input type="text" id="rubro" list="sugerencias" placeholder="Ej.: clínicas dentales" autocomplete="off">
+          <datalist id="sugerencias"></datalist>
+        </label>
+        <label class="campo"><span>¿Dónde?</span>
+          <input type="text" id="zona" placeholder="Ej.: Valencia" autocomplete="off">
+        </label>
+      </div>
+      <div class="campo" style="margin-top:18px"><span>¿Cuántos negocios?</span>
+        <div class="opciones" id="cantidades">
+          <button class="opcion" data-n="10">10 · rápido</button>
+          <button class="opcion activo" data-n="20">20</button>
+          <button class="opcion" data-n="40">40 · tarda más</button>
+        </div>
+      </div>
+      <div class="acciones" style="margin-top:24px">
+        <button class="boton primario grande" id="botonBuscar"><span data-icono="lupa"></span>Buscar</button>
+        <span class="sub" id="ayudaBuscar">Tarda unos minutos. Podés usar el resto de la app mientras tanto.</span>
+      </div>
+    </div>
+
+    <div class="tarjeta" id="progreso" hidden>
+      <div class="encabezado-lead">
+        <div><h3 id="tituloProgreso"></h3><div class="sub" id="subProgreso"></div></div>
+        <button class="boton chico peligro" id="botonCancelar">Cancelar</button>
+      </div>
+      <div class="resultado" id="resultado" hidden></div>
+      <div class="pasos" id="pasos"></div>
+      <div class="registro" id="registro"></div>
+      <div class="acciones" style="margin-top:16px" id="accionesFin" hidden>
+        <button class="boton primario" id="irContactar">Ir a contactar</button>
+        <button class="boton" id="otraBusqueda">Hacer otra búsqueda</button>
+      </div>
+    </div>
+
+    <h2>Búsquedas anteriores</h2>
+    <div class="busquedas" id="busquedas"></div>
+  </section>
+
+  <!-- ───────── Contactar ───────── -->
+  <section class="vista" id="vista-contactar" hidden>
+    <h1>Contactar</h1>
+    <p class="bajada">De a uno, el mejor primero. Revisá el mensaje, abrilo en WhatsApp o Gmail y contá si lo mandaste.</p>
+    <div class="opciones" id="paisesContactar" style="margin-bottom:18px"></div>
+    <div id="avisoHorario"></div>
+    <div id="contacto"></div>
+  </section>
+
+  <!-- ───────── Leads ───────── -->
+  <section class="vista" id="vista-leads" hidden>
+    <h1>Todos los leads</h1>
+    <p class="bajada" id="resumenLeads">Cargando…</p>
+    <div class="filtros">
+      <select id="fPais"><option value="">Todos los países</option><option value="ar">Argentina</option><option value="es">España</option><option value="us">EE. UU.</option></select>
+      <select id="fEstado"><option value="">Todos los estados</option></select>
+      <select id="fNicho"><option value="">Todas las búsquedas</option></select>
+      <input type="search" id="fTexto" placeholder="Buscar por nombre, mail o teléfono">
+    </div>
+    <div class="tabla">
+      <table>
+        <thead><tr>
+          <th data-orden="nombre">Negocio</th><th data-orden="pais">País</th><th data-orden="estado">Estado</th>
+          <th data-orden="score" class="num">Web</th><th data-orden="potencial" class="num">Potencial</th><th>Contacto</th>
+        </tr></thead>
+        <tbody id="filas"></tbody>
+      </table>
+      <div style="padding:14px;text-align:center" id="mas" hidden><button class="boton chico">Mostrar más</button></div>
+    </div>
+  </section>
+
+  <!-- ───────── Equipo ───────── -->
+  <section class="vista" id="vista-equipo" hidden>
+    <h1>Equipo</h1>
+    <p class="bajada">Conectá tu usuario con el panel compartido para evitar contactar dos veces al mismo negocio.</p>
+    <div id="equipoEstadoBox"></div>
+    <div class="tarjeta">
+      <div class="campo">
+        <span>Usuario</span>
+        <div class="opciones" id="eqPresets" style="margin-bottom:4px">
+          <button type="button" class="opcion" data-user="felipe">felipe</button>
+          <button type="button" class="opcion" data-user="simon">simon</button>
+          <button type="button" class="opcion" data-user="mikeas">mikeas</button>
+        </div>
+        <input type="text" id="eqUserId" list="eqUsuarios" placeholder="Ej.: felipe, simon, mikeas" autocomplete="off">
+        <datalist id="eqUsuarios"><option value="felipe"><option value="simon"><option value="mikeas"></datalist>
+      </div>
+      <div class="campo" style="margin-top:16px">
+        <span>URL del servidor</span>
+        <input type="url" id="eqUrl" placeholder="https://panel.ejemplo.com" autocomplete="off">
+        <small>URL base del panel de la agencia (o endpoint completo /api/panel/opportunities).</small>
+      </div>
+      <div class="fila-campos">
+        <label class="campo"><span>Client ID</span>
+          <input type="text" id="eqClientId" placeholder="CF-Access-Client-Id" autocomplete="off">
+        </label>
+        <label class="campo"><span>Client Secret</span>
+          <input type="password" id="eqClientSecret" placeholder="CF-Access-Client-Secret" autocomplete="off">
+          <small id="eqSecretHint">Se guarda solo en tu carpeta local data/.</small>
+        </label>
+      </div>
+      <div class="acciones" style="margin-top:22px">
+        <button class="boton primario" id="eqGuardar">Guardar y probar conexión</button>
+        <button class="boton" id="eqSincronizar">Sincronizar ahora</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="cajon"></div>
+<div class="aviso-flotante" id="avisoFlotante"></div>
+
+<script>
+const ICONOS = {
+  lupa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>',
+  charla: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+  lista: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+  web: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
+  mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>',
+  tel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
+  texto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 4h9l4 4v12H6z"/><path d="M9 12h7M9 16h5"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="m5 12 5 5 9-10"/></svg>',
+  cerrar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  reloj: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  equipo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14a5 5 0 0 1 5 5"/></svg>',
+};
+const ETAPAS = ["respondido", "boceto_enviado", "propuesta_enviada"];
+const PAIS = { ar: "Argentina", es: "España", us: "EE. UU." };
+const ESTADO = {
+  crudo: "Encontrado", descartado: "Descartado", auditado: "Revisado", listo: "Mail listo",
+  listo_whatsapp: "WhatsApp listo", enviado: "Mail enviado", enviado_whatsapp: "WhatsApp enviado",
+  sin_whatsapp: "Sin WhatsApp", revisar_web: "Revisar web", rebotado: "Rebotó",
+  respondido: "Respondió", boceto_enviado: "Boceto enviado", propuesta_enviada: "Propuesta enviada",
+  baja: "No le interesa",
+};
+const SUGERENCIAS = {
+  ar: ["inmobiliarias", "clínicas dentales", "kinesiología", "estudios contables", "veterinarias", "abogados"],
+  es: ["alquiler vacacional", "abogados de extranjería", "promotoras inmobiliarias", "clínicas dentales", "inmobiliarias", "fisioterapia", "clínicas de estética", "gestorías"],
+  us: ["immigration lawyer", "roofing contractor", "dentist", "med spa", "home remodeling", "real estate developer"],
+};
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const api = async (ruta, datos) => {
+  const r = await fetch(ruta, datos ? { method: "POST", body: JSON.stringify(datos) } : undefined);
+  return r.json();
+};
+function iconos(raiz = document) {
+  raiz.querySelectorAll("[data-icono]").forEach((e) => { e.innerHTML = ICONOS[e.dataset.icono]; e.removeAttribute("data-icono"); });
+}
+function avisar(texto) {
+  const a = $("avisoFlotante"); a.textContent = texto; a.classList.add("ver");
+  clearTimeout(avisar.t); avisar.t = setTimeout(() => a.classList.remove("ver"), 2600);
+}
+const abrir = (url) => api("/api/abrir", { url });
+
+let estado = { relojes: [], busquedas: [], pendientes: {}, trabajo: {} };
+let paisBuscar = "es", cantidad = 20, paisContactar = null;
+
+/* ───────── Navegación ───────── */
+function irA(vista) {
+  document.querySelectorAll("nav .ir").forEach((b) => b.classList.toggle("activo", b.dataset.vista === vista));
+  document.querySelectorAll(".vista").forEach((v) => v.hidden = v.id !== "vista-" + vista);
+  if (vista === "contactar") cargarCola();
+  if (vista === "leads") cargarLeads();
+  if (vista === "equipo") cargarEquipo(true);
+}
+document.querySelectorAll("nav .ir").forEach((b) => b.onclick = () => irA(b.dataset.vista));
+$("badgeEquipo").onclick = () => irA("equipo");
+
+/* ───────── Estado general ───────── */
+async function refrescar() {
+  estado = await api("/api/inicio");
+  pintarRelojes(); pintarPaises(); pintarBusquedas(); pintarTrabajo();
+  const total = Object.values(estado.pendientes).reduce((a, b) => a + b, 0);
+  $("cuentaPendientes").hidden = !total; $("cuentaPendientes").textContent = total;
+  cargarEquipo(false);
+}
+const reloj = (p) => estado.relojes.find((r) => r.pais === p) || {};
+
+function pintarRelojes() {
+  $("relojes").innerHTML = estado.relojes.map((r) => `
+    <div class="reloj" title="${r.en_ventana ? "Horario de oficina allá" : "Fuera de horario: " + esc(r.proxima)}">
+      <span class="punto ${r.en_ventana ? "ok" : ""}"></span><small>${esc(r.nombre)}</small><b>${esc(r.hora)}</b>
+    </div>`).join("");
+}
+
+/* ───────── Buscar ───────── */
+function pintarPaises() {
+  $("paisesBuscar").innerHTML = estado.relojes.map((r) => `
+    <button class="pais ${r.pais === paisBuscar ? "activo" : ""}" data-pais="${r.pais}">
+      <b>${esc(r.nombre)}</b><small>Allá son las ${esc(r.hora)}</small>
+    </button>`).join("");
+  $("sugerencias").innerHTML = SUGERENCIAS[paisBuscar].map((s) => `<option value="${esc(s)}">`).join("");
+}
+$("paisesBuscar").onclick = (e) => {
+  const b = e.target.closest(".pais"); if (!b) return;
+  paisBuscar = b.dataset.pais; pintarPaises();
+};
+$("cantidades").onclick = (e) => {
+  const b = e.target.closest(".opcion"); if (!b) return;
+  cantidad = +b.dataset.n;
+  for (const x of $("cantidades").children) x.classList.toggle("activo", x === b);
+};
+$("botonBuscar").onclick = async () => {
+  const rubro = $("rubro").value.trim(), zona = $("zona").value.trim();
+  if (!rubro) { $("rubro").focus(); return avisar("Escribí qué tipo de negocio buscar"); }
+  const r = await api("/api/buscar", { pais: paisBuscar, rubro, zona, cantidad });
+  if (!r.ok) return avisar(r.mensaje);
+  refrescar();
+};
+$("botonCancelar").onclick = () => api("/api/cancelar", {}).then(refrescar);
+$("irContactar").onclick = () => { paisContactar = estado.trabajo.pais; irA("contactar"); };
+$("otraBusqueda").onclick = () => { estado.trabajo = {}; ocultoFin = true; pintarTrabajo(); };
+
+let ocultoFin = false;
+function pintarTrabajo() {
+  const t = estado.trabajo || {};
+  const visible = t.activo || (t.resultado && !ocultoFin);
+  $("progreso").hidden = !visible;
+  $("formulario").hidden = !!t.activo;
+  if (!visible) return;
+  if (t.activo) ocultoFin = false;
+  $("tituloProgreso").textContent = `${t.consulta}`;
+  const min = Math.max(0, Math.round((Date.now() / 1000 - t.inicio) / 60));
+  $("subProgreso").textContent = `${PAIS[t.pais]} · ${t.activo ? `hace ${min} min` : "terminó"}`;
+  $("botonCancelar").hidden = !t.activo;
+  $("pasos").innerHTML = (t.pasos || []).map((p, i) => {
+    const clase = i < t.paso ? "hecho" : (i === t.paso && t.activo ? "actual" : "");
+    return `<div class="paso ${clase}"><span class="marca-paso">${clase === "hecho" ? ICONOS.check : ""}</span>${esc(p)}</div>`;
+  }).join("");
+  const reg = $("registro");
+  const abajo = reg.scrollTop + reg.clientHeight >= reg.scrollHeight - 10;
+  reg.textContent = (t.lineas || []).slice(-60).join("\n") || "Arrancando…";
+  if (abajo) reg.scrollTop = reg.scrollHeight;
+  $("resultado").hidden = !t.resultado; $("resultado").textContent = t.resultado || "";
+  $("resultado").style.color = t.error ? "var(--no)" : "";
+  $("accionesFin").hidden = t.activo;
+}
+
+function pintarBusquedas() {
+  const lista = estado.busquedas.filter((b) => b.nicho).slice(0, 12);
+  $("busquedas").innerHTML = lista.map((b) => `
+    <div class="busqueda">
+      <div><b>${esc(b.nicho)}</b><div class="sub">${PAIS[b.pais]} · ${esc((b.ultima || "").slice(0, 10).split("-").reverse().join("/"))}</div></div>
+      <div class="datos"><span><strong>${b.utiles}</strong> útiles de ${b.total}</span><span><strong>${b.por_contactar}</strong> por contactar</span><span><strong>${b.contactados}</strong> contactados</span>${b.respondieron ? `<span><strong>${b.respondieron}</strong> respondieron</span>` : ""}</div>
+      <div class="acciones">
+        ${b.por_contactar ? `<button class="boton chico primario" data-contactar="${b.pais}">Contactar</button>` : ""}
+        <button class="boton chico" data-repetir="${esc(b.pais)}|${esc(b.nicho)}">Buscar más</button>
+        <button class="boton chico" data-ver="${esc(b.pais)}|${esc(b.nicho)}">Ver leads</button>
+      </div>
+    </div>`).join("") || `<p class="sub">Todavía no hiciste ninguna búsqueda.</p>`;
+}
+$("busquedas").onclick = (e) => {
+  const c = e.target.closest("[data-contactar]"), r = e.target.closest("[data-repetir]"), v = e.target.closest("[data-ver]");
+  if (c) { paisContactar = c.dataset.contactar; irA("contactar"); }
+  if (r) {
+    const [p, n] = r.dataset.repetir.split("|");
+    paisBuscar = p; pintarPaises(); $("rubro").value = n; $("zona").value = "";
+    $("rubro").focus(); window.scrollTo(0, 0); avisar("Revisá la búsqueda y tocá Buscar");
+  }
+  if (v) { const [p, n] = v.dataset.ver.split("|"); filtroLeads = { pais: p, nicho: n }; irA("leads"); }
+};
+
+/* ───────── Contactar ───────── */
+let colaPais = [], cola = [], posicion = 0, zonaFiltro = "", modoMail = false;
+const TIPO_TEL = {
+  verificado: ["ok", "WhatsApp publicado en su web"], movil: ["ok", "Móvil"],
+  fijo: ["no", "Fijo: puede no tener WhatsApp"], otro: ["gris", "Número sin confirmar"], sin_numero: ["no", "Sin número"],
+};
+async function cargarCola() {
+  if (!paisContactar) {
+    const conPendientes = Object.entries(estado.pendientes).sort((a, b) => b[1] - a[1])[0];
+    paisContactar = conPendientes && conPendientes[1] ? conPendientes[0] : "es";
+  }
+  $("paisesContactar").innerHTML = Object.keys(PAIS).map((p) => `
+    <button class="opcion ${p === paisContactar ? "activo" : ""}" data-pais="${p}">${PAIS[p]} · ${estado.pendientes[p] || 0}</button>`).join("");
+  colaPais = await api(`/api/cola?pais=${paisContactar}`);
+  zonaFiltro = ""; filtrarCola();
+}
+function filtrarCola() {
+  const zonas = new Map();
+  for (const l of colaPais) {
+    const z = zonas.get(l.horario.zona) || { ...l.horario, n: 0 }; z.n++; zonas.set(l.horario.zona, z);
+  }
+  const legal = paisContactar === "es" ? `<div class="aviso info">En España la ley pide contacto de a uno: personalizá cada mensaje y no mandes en tanda.</div>`
+    : paisContactar === "us" ? `<div class="aviso info">Revisá el idioma: si el negocio atiende en inglés, el mensaje en español no sirve.</div>` : "";
+  // Con una sola zona el selector no aporta nada; con varias (Miami y Texas, Península y Canarias) sí.
+  $("avisoHorario").innerHTML = (zonas.size > 1 ? `<div class="opciones" style="margin-bottom:14px">
+      <button class="opcion ${!zonaFiltro ? "activo" : ""}" data-zona="">Todas las zonas · ${colaPais.length}</button>
+      ${[...zonas.values()].map((z) => `<button class="opcion ${zonaFiltro === z.zona ? "activo" : ""}" data-zona="${esc(z.zona)}"
+        title="Allá son las ${esc(z.hora_destino)}">${z.en_ventana ? "● " : ""}${esc(z.etiqueta)} · ${z.n}</button>`).join("")}
+    </div>` : "") + legal;
+  cola = colaPais.filter((l) => !zonaFiltro || l.horario.zona === zonaFiltro);
+  posicion = 0; pintarContacto();
+}
+$("avisoHorario").onclick = (e) => {
+  const b = e.target.closest("[data-zona]"); if (!b) return;
+  zonaFiltro = b.dataset.zona; filtrarCola();
+};
+$("paisesContactar").onclick = (e) => {
+  const b = e.target.closest("[data-pais]"); if (!b) return;
+  paisContactar = b.dataset.pais; cargarCola();
+};
+
+function pintarContacto() {
+  const l = cola[posicion];
+  if (!l) {
+    $("contacto").innerHTML = `<div class="tarjeta vacio"><b>No hay mensajes listos en ${PAIS[paisContactar]}</b>
+      Hacé una búsqueda y la app los prepara.<div style="margin-top:18px"><button class="boton primario" onclick="irA('buscar')">Buscar negocios</button></div></div>`;
+    return;
+  }
+  const puedeWhatsapp = l.estado === "listo_whatsapp" && l.whatsapp;
+  const porWhatsapp = puedeWhatsapp && !modoMail;
+  const sinCanal = !l.whatsapp && !l.email;
+  const [claseTel, textoTel] = TIPO_TEL[l.tipo_telefono] || TIPO_TEL.otro;
+  const h = l.horario;
+  $("contacto").innerHTML = `
+    <div class="aviso ${h.en_ventana ? "ok" : "no"}">${ICONOS.reloj}${h.en_ventana
+      ? `Allá (${esc(h.etiqueta)}) son las ${esc(h.hora_destino)}: buen momento para escribir.`
+      : `Allá (${esc(h.etiqueta)}) son las ${esc(h.hora_destino)}, fuera de horario. Mejor ${esc(h.proxima_arg)}.`}</div>
+    <div class="contacto">
+      <div class="tarjeta">
+        <div class="encabezado-lead">
+          <div><h3>${esc(l.nombre)}</h3>
+            <div class="sub">${esc(l.nicho || "")}${l.rating ? ` · ${l.rating}★ con ${l.resenas ?? "?"} reseñas` : ""}</div></div>
+          <span class="chip gris">${sinCanal ? "Sin contacto" : porWhatsapp ? "Por WhatsApp" : "Por mail"}</span>
+        </div>
+        ${!porWhatsapp && !sinCanal ? `<label class="campo" style="margin-bottom:12px"><span>Asunto</span><input type="text" id="asunto" value="${esc(l.asunto)}" placeholder="Escribí un asunto corto"></label>` : ""}
+        <label class="campo"><span>Mensaje</span><textarea id="mensaje">${esc(l.mensaje)}</textarea>
+          <small>Podés editarlo: lo que mandes queda guardado como el texto enviado.</small></label>
+        ${sinCanal ? `<div class="aviso no" style="margin-top:16px;display:block">
+            <b>No hay a dónde mandarlo.</b> No tiene mail y el teléfono${l.telefono ? ` que vino de Maps (${esc(l.telefono)}) no es un número válido` : " no figura"}.
+            Buscalo en Maps y pegá su WhatsApp acá.
+            <div class="acciones" style="margin-top:10px">
+              <input type="text" id="numeroManual" placeholder="Ej.: 11 5064-6564" style="flex:1;min-width:160px">
+              <button class="boton primario" id="guardarNumero">Guardar número</button>
+              <button class="boton" id="buscarMaps">${ICONOS.web}Buscar en Maps</button>
+            </div></div>` : ""}
+        <div id="avisoRemotoSlot"></div>
+        <div class="acciones" style="margin-top:16px">
+          ${porWhatsapp ? `<button class="boton primario grande" id="abrirCanal">${ICONOS.charla}Abrir en WhatsApp</button>` : ""}
+          ${!porWhatsapp && l.email ? `<button class="boton primario grande" id="abrirCanal">${ICONOS.mail}Abrir en Gmail</button>` : ""}
+          ${puedeWhatsapp && l.email ? `<button class="boton" id="cambiarCanal">${modoMail ? `${ICONOS.charla}Mejor por WhatsApp` : `${ICONOS.mail}Mandar por mail`}</button>` : ""}
+          ${l.url ? `<button class="boton" id="verWeb">${ICONOS.web}Ver su web</button>` : ""}
+        </div>
+        <div class="pregunta" id="pregunta" hidden>
+          <p>¿Lo mandaste?</p>
+          <div class="acciones">
+            <button class="boton primario" data-marcar="${porWhatsapp ? "enviado_whatsapp" : "enviado_mail"}">Sí, enviado</button>
+            ${porWhatsapp ? `<button class="boton" data-marcar="sin_whatsapp">No tiene WhatsApp</button>` : ""}
+            <button class="boton" id="todaviaNo">Todavía no</button>
+          </div>
+        </div>
+        <div class="navegar">
+          <span>${posicion + 1} de ${cola.length}</span>
+          <div class="acciones">
+            <button class="boton chico peligro" data-marcar="descartar">No me interesa</button>
+            <button class="boton chico" id="anterior" ${posicion === 0 ? "disabled" : ""}>Anterior</button>
+            <button class="boton chico" id="siguiente">Saltear</button>
+          </div>
+        </div>
+      </div>
+      <div class="tarjeta">
+        <b>Por qué escribirle</b>
+        <div class="sub" style="margin:4px 0 14px">${l.tiene_web ? `Su web tiene un score de ${l.score ?? "?"}/100 (más alto, más problemas)` : "No tiene web propia"} · potencial ${l.potencial}/100</div>
+        ${l.captura ? `<img src="/api/captura?pais=${l.pais}&id=${encodeURIComponent(l.id)}" alt="Captura de su web con los problemas marcados"
+            style="width:100%;border-radius:12px;border:1px solid var(--linea);margin-bottom:8px">
+          <button class="boton chico" id="copiarCaptura" style="margin-bottom:14px">Copiar captura</button>` : ""}
+        <div class="por-que">${l.hallazgos.slice(0, 3).map((x) => `<div class="hallazgo"><b>${esc(x.titulo)}</b><span>${esc(x.argumento)}</span></div>`).join("")
+          || `<div class="hallazgo"><b>Sin web</b><span>Lo encuentran en Maps pero no tienen dónde ver más.</span></div>`}</div>
+        <h4 style="margin:18px 0 6px;font-size:14px;color:var(--suave)">Contacto</h4>
+        <div class="sub">${esc(l.email || "Sin mail")}<br>${esc(l.telefono || "Sin teléfono")}</div>
+        ${l.whatsapp ? `<span class="chip ${claseTel}" style="margin-top:8px">${textoTel}</span>` : ""}
+      </div>
+    </div>`;
+  const c = $("contacto");
+  const copiarCaptura = async () => {
+    const r = await api("/api/copiar_captura", { pais: l.pais, id: l.id });
+    avisar(r.ok ? "Captura copiada: pegala con Ctrl+V" : r.mensaje);
+  };
+  c.querySelector("#abrirCanal")?.addEventListener("click", async () => {
+    const btn = c.querySelector("#abrirCanal");
+    if (btn) btn.disabled = true;
+    try {
+      const chk = await api("/api/check_remoto", { pais: l.pais, id: l.id });
+      if (chk && chk.claimed) {
+        const quien = chk.match?.sales_owner_name || chk.match?.owner_name
+          || chk.match?.sales_owner_id || chk.match?.owner_id
+          || chk.owner_name || "otro compañero";
+        const slot = c.querySelector("#avisoRemotoSlot");
+        if (slot) {
+          slot.innerHTML = `<div class="aviso no" style="margin-top:14px;display:block">
+            <b>Ya contactado por ${esc(quien)}</b>${chk.match?.status ? ` (${esc(chk.match.status)})` : ""}. No se abrió el chat para no duplicar.
+            <div class="acciones" style="margin-top:10px">
+              <button class="boton chico" id="remotoSiguiente">Pasar al siguiente</button>
+              <button class="boton chico peligro" data-marcar="descartar">Marcar descartado</button>
+            </div></div>`;
+          slot.querySelector("#remotoSiguiente")?.addEventListener("click", () => { posicion++; modoMail = false; pintarContacto(); });
+          slot.querySelector("[data-marcar]")?.addEventListener("click", () => marcar(l, "descartar", "Ya contactado por el equipo"));
+        }
+        avisar(`Ya contactado por ${quien}`);
+        return;
+      }
+    } catch {
+      // Fail-open si la verificación local falla
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+    const texto = $("mensaje").value;
+    if (porWhatsapp) abrir(`https://wa.me/${l.whatsapp}?text=${encodeURIComponent(texto)}`);
+    else abrir(`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(l.email)}&su=${encodeURIComponent($("asunto")?.value || "")}&body=${encodeURIComponent(texto)}`);
+    if (l.captura) copiarCaptura();
+    $("pregunta").hidden = false;
+  });
+  c.querySelector("#buscarMaps")?.addEventListener("click", () =>
+    abrir(`https://www.google.com/maps/search/${encodeURIComponent(`${l.nombre} ${l.nicho || ""}`)}`));
+  c.querySelector("#guardarNumero")?.addEventListener("click", async () => {
+    const r = await api("/api/marcar", { pais: l.pais, id: l.id, accion: "fijar_whatsapp", texto: $("numeroManual").value });
+    if (!r.ok) return avisar(r.mensaje);
+    cola[posicion] = await api(`/api/lead?pais=${l.pais}&id=${encodeURIComponent(l.id)}`);
+    avisar("Número guardado"); pintarContacto();
+  });
+  c.querySelector("#cambiarCanal")?.addEventListener("click", () => { modoMail = !modoMail; pintarContacto(); });
+  c.querySelector("#copiarCaptura")?.addEventListener("click", copiarCaptura);
+  c.querySelector("#verWeb")?.addEventListener("click", () => abrir(l.url));
+  c.querySelector("#todaviaNo")?.addEventListener("click", () => $("pregunta").hidden = true);
+  c.querySelector("#anterior").onclick = () => { posicion--; modoMail = false; pintarContacto(); };
+  c.querySelector("#siguiente").onclick = () => { posicion++; modoMail = false; pintarContacto(); };
+  c.querySelectorAll("[data-marcar]").forEach((b) => b.onclick = () => {
+    const extra = b.dataset.marcar.startsWith("enviado")
+      ? { texto: $("mensaje").value, asunto: $("asunto") ? $("asunto").value : null } : {};
+    marcar(l, b.dataset.marcar, "", extra);
+  });
+}
+
+async function marcar(l, accion, nota = "", extra = {}) {
+  const r = await api("/api/marcar", { pais: l.pais, id: l.id, accion, nota, ...extra });
+  if (!r.ok) return avisar(r.mensaje);
+  avisar({ enviado_whatsapp: "Anotado como enviado", enviado_mail: "Anotado como enviado", sin_whatsapp: "Anotado: sin WhatsApp",
+           descartar: "Descartado", respondio: "Anotado: respondió", baja: "Anotado: no le interesa",
+           boceto_enviado: "Anotado: boceto enviado", propuesta_enviada: "Anotado: propuesta enviada" }[accion]);
+  if (document.querySelector("#vista-contactar:not([hidden])")) {
+    colaPais = colaPais.filter((x) => x.id !== l.id);
+    cola.splice(posicion, 1); modoMail = false; pintarContacto(); refrescar();
+  }
+  return true;
+}
+
+/* ───────── Leads ───────── */
+let leads = [], filtroLeads = {}, orden = { campo: "potencial", desc: true }, limite = 150;
+async function cargarLeads() {
+  leads = await api("/api/leads");
+  if (filtroLeads.pais !== undefined) { $("fPais").value = filtroLeads.pais; }
+  pintarLeads();
+  if (filtroLeads.nicho) { $("fNicho").value = filtroLeads.nicho; pintarLeads(); }
+  filtroLeads = {};
+}
+function opciones(sel, pares, nombre) {
+  const actual = sel.value; sel.length = 1;
+  for (const [v, n] of pares) sel.add(new Option(`${nombre(v)} (${n})`, v));
+  sel.value = actual;
+}
+function contar(lista, campo) {
+  const m = new Map(); for (const l of lista) m.set(l[campo], (m.get(l[campo]) || 0) + 1);
+  return [...m].sort((a, b) => b[1] - a[1]);
+}
+function pintarLeads() {
+  const p = $("fPais").value;
+  const delPais = leads.filter((l) => !p || l.pais === p);
+  opciones($("fEstado"), contar(delPais, "estado"), (v) => ESTADO[v] || v);
+  opciones($("fNicho"), contar(delPais, "nicho"), (v) => v || "Sin búsqueda");
+  const est = $("fEstado").value, nicho = $("fNicho").value, q = $("fTexto").value.trim().toLowerCase();
+  const lista = delPais.filter((l) => (!est || l.estado === est) && (!nicho || l.nicho === nicho)
+    && (est === "descartado" || l.estado !== "descartado")
+    && (!q || [l.nombre, l.email, l.telefono, l.id].some((v) => String(v ?? "").toLowerCase().includes(q))));
+  lista.sort((a, b) => {
+    const x = a[orden.campo] ?? -1, y = b[orden.campo] ?? -1;
+    const r = typeof x === "string" ? x.localeCompare(y) : x - y; return orden.desc ? -r : r;
+  });
+  $("resumenLeads").textContent = `${lista.length} leads (sin contar descartados) · ${lista.filter((l) => l.email).length} con mail · ${lista.filter((l) => l.telefono).length} con teléfono`;
+  $("filas").innerHTML = lista.slice(0, limite).map((l) => `
+    <tr class="fila" data-pais="${l.pais}" data-id="${esc(l.id)}">
+      <td><b style="font-weight:600">${esc(l.nombre)}</b><div class="sub">${esc(l.nicho || "")}${l.rating ? ` · ${l.rating}★` : ""}</div></td>
+      <td>${PAIS[l.pais]}</td>
+      <td><span class="chip gris">${esc(ESTADO[l.estado] || l.estado)}</span></td>
+      <td class="num">${l.tiene_web ? (l.score ?? "–") : "Sin web"}</td>
+      <td class="num">${l.potencial}</td>
+      <td><span class="iconos">
+        <span class="${l.tiene_web ? "si" : ""}" title="Web">${ICONOS.web}</span>
+        <span class="${l.email ? "si" : ""}" title="Mail">${ICONOS.mail}</span>
+        <span class="${l.telefono ? "si" : ""}" title="Teléfono">${ICONOS.tel}</span>
+        <span class="${l.borrador ? "si" : ""}" title="Mensaje escrito">${ICONOS.texto}</span>
+      </span></td>
+    </tr>`).join("") || `<tr><td colspan="6" class="vacio">No hay leads con estos filtros.</td></tr>`;
+  $("mas").hidden = lista.length <= limite;
+}
+["fPais", "fEstado", "fNicho"].forEach((id) => $(id).onchange = () => { limite = 150; pintarLeads(); });
+$("fTexto").oninput = () => { limite = 150; pintarLeads(); };
+$("mas").onclick = () => { limite += 150; pintarLeads(); };
+document.querySelector("thead").onclick = (e) => {
+  const c = e.target.closest("th")?.dataset.orden; if (!c) return;
+  orden = { campo: c, desc: orden.campo === c ? !orden.desc : !["nombre", "pais"].includes(c) }; pintarLeads();
+};
+$("filas").onclick = (e) => { const tr = e.target.closest("tr.fila"); if (tr) abrirCajon(tr.dataset.pais, tr.dataset.id); };
+
+async function abrirCajon(pais, id) {
+  const l = await api(`/api/lead?pais=${pais}&id=${encodeURIComponent(id)}`);
+  const contactado = ["enviado", "enviado_whatsapp", ...ETAPAS, "baja"].includes(l.estado);
+  // El paso siguiente del embudo según dónde está: una sola pregunta por vez.
+  const paso = {
+    enviado: ["¿Contestó?", "respondio", "Respondió"],
+    enviado_whatsapp: ["¿Contestó?", "respondio", "Respondió"],
+    respondido: ["¿Le mandaste el boceto?", "boceto_enviado", "Sí, boceto enviado"],
+    boceto_enviado: ["¿Le mandaste la propuesta?", "propuesta_enviada", "Sí, propuesta enviada"],
+    propuesta_enviada: ["¿Cómo sigue?", null, null],
+  }[l.estado];
+  $("cajon").innerHTML = `<div class="velo"></div><div class="cajon">
+    <button class="cerrar" title="Cerrar">${ICONOS.cerrar}</button>
+    <h3>${esc(l.nombre)}</h3>
+    <div class="sub">${PAIS[pais]} · ${esc(l.nicho || "")}</div>
+    <div style="margin:10px 0"><span class="chip gris">${esc(ESTADO[l.estado] || l.estado)}</span>
+      ${l.enviado_el ? `<span class="sub"> · contactado el ${esc(l.enviado_el.slice(0, 10).split("-").reverse().join("/"))}</span>` : ""}</div>
+    ${l.motivo_descarte ? `<p class="sub">${esc(l.motivo_descarte)}</p>` : ""}
+    <div class="acciones">
+      ${l.url ? `<button class="boton chico" data-abrir="${esc(l.url)}">${ICONOS.web}Ver web</button>` : ""}
+      ${l.whatsapp ? `<button class="boton chico" data-abrir="https://wa.me/${l.whatsapp}">${ICONOS.charla}WhatsApp</button>` : ""}
+    </div>
+    ${contactado ? `<h4>Embudo</h4><div class="pasos-embudo">${["Contactado", "Respondió", "Boceto", "Propuesta"].map((n, i) => {
+        const hecho = l.estado !== "baja" && i <= ETAPAS.indexOf(l.estado) + 1;
+        return `<span class="chip ${hecho ? "ok" : "gris"}" style="${hecho ? "" : "opacity:.55"}">${n}</span>`; }).join(" ")}
+        ${l.estado === "baja" ? `<span class="chip no">No le interesa</span>` : ""}</div>` : ""}
+    ${paso ? `<h4>${paso[0]}</h4>
+      <input type="text" id="notaRespuesta" placeholder="Nota para acordarte (opcional)" style="margin-bottom:10px">
+      <div class="acciones">
+      ${paso[1] ? `<button class="boton chico primario" data-marcar="${paso[1]}">${paso[2]}</button>` : ""}
+      <button class="boton chico" data-marcar="baja">No le interesa</button></div>` : ""}
+    ${l.nota ? `<h4>Notas</h4><div class="borrador">${esc(l.nota)}</div>` : ""}
+    <h4>Contacto</h4>
+    <div>${esc(l.email || "Sin mail")}<br>${esc(l.telefono || "Sin teléfono")}${l.direccion ? `<br><span class="sub">${esc(l.direccion)}</span>` : ""}</div>
+    ${l.mensaje ? `<h4>Mensaje${l.asunto ? " · " + esc(l.asunto) : ""}</h4><div class="borrador">${esc(l.mensaje)}</div>` : ""}
+    ${l.hallazgos.length ? `<h4>Qué encontró en su web</h4>${l.hallazgos.map((h) => `<div class="hallazgo" style="margin-bottom:8px"><b>${esc(h.titulo)}</b><span>${esc(h.argumento)}</span></div>`).join("")}` : ""}
+    ${l.estado !== "descartado" && !contactado ? `<div style="margin-top:22px"><button class="boton chico peligro" data-marcar="descartar">Descartar</button></div>` : ""}
+  </div>`;
+  const cerrar = () => $("cajon").innerHTML = "";
+  $("cajon").querySelector(".velo").onclick = cerrar;
+  $("cajon").querySelector(".cerrar").onclick = cerrar;
+  $("cajon").querySelectorAll("[data-abrir]").forEach((b) => b.onclick = () => abrir(b.dataset.abrir));
+  $("cajon").querySelectorAll("[data-marcar]").forEach((b) => b.onclick = async () => {
+    if (await marcar(l, b.dataset.marcar, $("notaRespuesta")?.value || "")) { cerrar(); cargarLeads(); refrescar(); }
+  });
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("cajon").innerHTML = ""; });
+
+/* ───────── Equipo ───────── */
+function pintarEquipoBadge(eq) {
+  if (!eq) return;
+  const punto = $("badgeEquipoPunto");
+  const texto = $("badgeEquipoTexto");
+  punto.className = "punto" + (eq.connected ? " ok" : (eq.configured || eq.outbox_count ? " aviso" : ""));
+  const base = eq.connected ? `Equipo: ${eq.user_id || "conectado"}` : (eq.configured ? `Sin conexión (${eq.user_id || "equipo"})` : "Sin conectar");
+  texto.textContent = eq.outbox_count ? `${base} · ${eq.outbox_count} pend.` : base;
+}
+
+function pintarEquipoEstado(eq) {
+  if (!eq) return;
+  let cls = "info", msg = "Configurá tu usuario y los datos del servidor para sincronizar con el equipo.";
+  if (eq.connected) {
+    cls = "ok";
+    msg = `Conectado como ${eq.user_id || "equipo"} · ${eq.claimed_count} contactos del equipo cargados`
+      + (eq.outbox_count ? ` · ${eq.outbox_count} pendientes en outbox` : "");
+  } else if (eq.configured) {
+    cls = "no";
+    msg = `Sin conexión (${eq.error || "error de red"})` + (eq.outbox_count ? ` · ${eq.outbox_count} pendientes en outbox` : "");
+  }
+  $("equipoEstadoBox").innerHTML = `<div class="aviso ${cls}">${esc(msg)}</div>`;
+}
+
+function sincronizarPresetsEquipo() {
+  const actual = $("eqUserId").value.trim().toLowerCase();
+  document.querySelectorAll("#eqPresets .opcion").forEach((b) => b.classList.toggle("activo", b.dataset.user === actual));
+}
+
+async function cargarEquipo(rellenarForm = false) {
+  try {
+    const eq = await api("/api/equipo");
+    pintarEquipoBadge(eq);
+    if (rellenarForm) {
+      $("eqUserId").value = eq.user_id || "";
+      $("eqUrl").value = eq.url || "";
+      $("eqClientId").value = eq.cf_access_client_id || "";
+      $("eqClientSecret").value = "";
+      $("eqClientSecret").placeholder = eq.has_service_token ? "(guardado — dejá vacío para conservar)" : "CF-Access-Client-Secret";
+      $("eqSecretHint").textContent = eq.has_service_token
+        ? "Hay un Client Secret guardado. Dejá el campo vacío para no sobrescribirlo."
+        : "Se guarda solo en tu carpeta local data/.";
+      sincronizarPresetsEquipo();
+      pintarEquipoEstado(eq);
+    }
+  } catch {
+    // No bloquear la app si falla el polling de equipo
+  }
+}
+
+$("eqPresets").onclick = (e) => {
+  const b = e.target.closest("[data-user]"); if (!b) return;
+  $("eqUserId").value = b.dataset.user;
+  sincronizarPresetsEquipo();
+};
+$("eqUserId").oninput = sincronizarPresetsEquipo;
+
+$("eqGuardar").onclick = async () => {
+  const btn = $("eqGuardar");
+  btn.disabled = true;
+  try {
+    const r = await api("/api/equipo", {
+      user_id: $("eqUserId").value.trim(),
+      url: $("eqUrl").value.trim(),
+      cf_access_client_id: $("eqClientId").value.trim(),
+      cf_access_client_secret: $("eqClientSecret").value.trim(),
+    });
+    if (r.equipo) {
+      pintarEquipoBadge(r.equipo);
+      pintarEquipoEstado(r.equipo);
+      $("eqClientSecret").value = "";
+    }
+    if (r.connected) {
+      const f = r.flush || {};
+      const extra = (f.sent || f.conflicts) ? ` (${f.sent || 0} enviados, ${f.conflicts || 0} conflictos)` : "";
+      avisar(`Conectado al equipo${extra}`);
+    } else {
+      avisar(r.error ? `Guardado, pero falló la conexión: ${r.error}` : "Configuración guardada");
+    }
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+$("eqSincronizar").onclick = async () => {
+  const btn = $("eqSincronizar");
+  btn.disabled = true;
+  try {
+    const r = await api("/api/equipo/sincronizar", {});
+    if (r.equipo) {
+      pintarEquipoBadge(r.equipo);
+      pintarEquipoEstado(r.equipo);
+    }
+    const f = r.flush || {};
+    avisar(`Sincronizado: ${f.sent || 0} enviados · ${f.remaining || 0} pendientes · ${r.claimed_count || 0} del equipo`);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+/* ───────── Arranque ───────── */
+iconos();
+refrescar();
+setInterval(async () => {
+  const antes = estado.trabajo?.activo;
+  if (antes) { estado.trabajo = await api("/api/trabajo"); pintarTrabajo(); if (!estado.trabajo.activo) refrescar(); }
+}, 1500);
+setInterval(refrescar, 60_000);
+</script>
+</body>
+</html>

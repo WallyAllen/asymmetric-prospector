@@ -32,7 +32,7 @@ from datetime import date
 from ..config import ComposeSettings
 from ..logging_setup import get_logger
 from ..models import EmailDraft, Finding, Lead
-from ..utils import dialecto_por_url
+from ..utils import dialecto_de
 from . import emprendimiento as emp
 from .lexicon import (CIERRE, CIERRE_INACCESIBLE, CONSECUENCIA_INMOBILIARIA, GENERICO,
                       IDENTIDAD_V6, OBSERVACION, OFERTA, PRESENTACIONES_V5, SALUDOS_V5, VERBO,
@@ -198,7 +198,7 @@ def componer_whatsapp(lead: Lead, cfg: ComposeSettings) -> EmailDraft:
     rubro = rubro_de(lead.nicho, nombre=lead.nombre)
     busqueda = busqueda_de(lead.nicho)
     dominio = dominio_de(lead)
-    dialecto = dialecto_por_url(lead.url)
+    dialecto = dialecto_de(lead)
     # Spec 013: en una vidriera el gancho es lo que el comprador no ve, no una falla.
     vidriera = bool(lead.url) and emp.oportunidad(lead)
     principal = regla_toque1(lead) if (lead.url and not vidriera) else None

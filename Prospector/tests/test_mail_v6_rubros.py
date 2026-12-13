@@ -39,7 +39,7 @@ class TestMailV6Rubros(unittest.TestCase):
         _mail(lead)
         cuerpo = lead.email_draft.cuerpo
         self.assertIn("webs para veterinarias", _bloques(cuerpo)[0])
-        self.assertEqual(["Felipe Ejemplo Apellido", "Webs para veterinarias", LINKEDIN,
+        self.assertEqual(["Felipe Ejemplo Apellido", "Webs para veterinarias", LINKEDIN, "felipeborrazas.com",
                           "+54 9 11 0000 0000"], _bloques(cuerpo)[-1].splitlines())
         self.assertNotIn("inmobiliaria", (cuerpo + lead.email_draft.asunto).lower())
         self.assertNotIn("UNLP", cuerpo)

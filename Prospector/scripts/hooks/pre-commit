@@ -21,6 +21,9 @@ for f in $archivos; do
     */data/0*/*.json|*/data/0*/*.csv|*/data/0*/*.txt) bloqueados="$bloqueados\n  $f" ;;
     */data/05_whatsapp/*)                              bloqueados="$bloqueados\n  $f" ;;
     */data/screenshots/*|*/data/logs/*)                bloqueados="$bloqueados\n  $f" ;;
+    */data/es/*|*/data/us/*)                           bloqueados="$bloqueados\n  $f" ;;
+    */data/*.json|*/data/equipo_config.json|*/data/panel_outbox.json|*/data/claimed_cache.json)
+                                                       bloqueados="$bloqueados\n  $f" ;;
     # secretos
     .env|*/.env|*/.env.local|*/.env.production)        bloqueados="$bloqueados\n  $f" ;;
     # documentos internos de negocio

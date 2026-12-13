@@ -111,6 +111,25 @@ class TestCampana(unittest.TestCase):
         cuota.assert_not_called()
         abrir.assert_not_called()
 
+    def test_whatsapp_lista_ordenada_solo_muestra_pendientes(self):
+        from scripts import send_whatsapp
+        from prospector.storage import write_json
+
+        archivo = Path(self.tmp.name) / "tanda.json"
+        primero = Lead(id="primero", nombre="Primero")
+        segundo = Lead(id="segundo", nombre="Segundo")
+        write_json(archivo, [primero.id, self.otro.id, segundo.id, primero.id])
+        with patch("sys.argv", ["send_whatsapp.py", "--lista", str(archivo), "--listar"]), \
+             patch.object(send_whatsapp, "load_leads", return_value=[segundo, self.otro, primero]), \
+             patch.object(send_whatsapp, "cola_whatsapp", return_value=[segundo, primero]), \
+             patch.object(send_whatsapp, "cuota_whatsapp") as cuota, \
+             patch.object(send_whatsapp.webbrowser, "open") as abrir, patch("builtins.print") as salida:
+            self.assertEqual(send_whatsapp.main(), 0)
+        self.assertEqual([llamada.args[0] for llamada in salida.call_args_list[-2:]],
+                         ["  1. Primero", "  2. Segundo"])
+        cuota.assert_not_called()
+        abrir.assert_not_called()
+
     def test_run_no_procesa_otras_campanas(self):
         with patch.object(pipeline, "minar"), patch.object(pipeline, "auditar_leads") as auditar, \
              patch.object(pipeline, "redactar_correos") as redactar, \

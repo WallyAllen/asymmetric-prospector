@@ -126,7 +126,7 @@ class Metrics(_Serializable):
     # de Maps es una línea fija el 69% de las veces, y un fijo no se puede
     # convertir en celular: no existe ese algoritmo.
     whatsapp_web: str | None = None      # número detrás del enlace wa.me
-    tel_web: str | None = None           # número detrás del primer enlace tel:
+    tel_web: str | None = None           # el mejor número de la web: un celular si hay (enlace tel: o texto)
     h1: int | None = None
     title: str | None = None
     meta_description: str | None = None
@@ -224,10 +224,12 @@ class Lead(_Serializable):
     rating: float | None = None
     resenas: int | None = None
     nicho: str = ""
+    zona_horaria: str | None = None
     fuente: str = "google_maps"
     tiene_web: bool = True
     # crudo | auditado | descartado | listo | listo_whatsapp | enviado |
-    # enviado_whatsapp | sin_whatsapp | revisar_web | rebotado | respondido | baja
+    # enviado_whatsapp | sin_whatsapp | revisar_web | rebotado | respondido |
+    # boceto_enviado | propuesta_enviada | baja
     estado: str = "crudo"
     motivo_descarte: str | None = None
     audit: Audit | None = None
