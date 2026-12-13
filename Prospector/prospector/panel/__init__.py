@@ -178,12 +178,25 @@ def _claimed_sets(claimed: dict) -> tuple[set[str], set[str], set[str]]:
     return phones, emails, domains
 
 
+def _es_pendiente_propio(entry: dict | None, current_user: str) -> bool:
+    """Devuelve True solo si el prospecto es del usuario actual y aún no tiene fecha de contacto."""
+    if not current_user or not isinstance(entry, dict):
+        return False
+    owner = str(entry.get("owner_id") or entry.get("sales_owner_id") or "").strip().lower()
+    contacted_at = entry.get("contacted_at")
+    return bool(owner and owner == current_user and not contacted_at)
+
+
 def _cola(pais: str) -> list[dict]:
     """Los que ya tienen mensaje y falta mandar, el mejor primero."""
     enviados, suprimidos = _ya_contactados(pais)
     cc = _CC_POR_PAIS[pais]
     claimed = _claimed_cached()
     claimed_phones, claimed_emails, claimed_domains = _claimed_sets(claimed)
+    by_phone = claimed.get("byPhone") or {}
+    by_domain = claimed.get("byDomain") or {}
+    by_email = claimed.get("byEmail") or {}
+    current_user = (agency_panel.AgencyPanelConfig.from_env().user_id or "").strip().lower()
 
     def libre(l) -> bool:
         wa_e164 = para_whatsapp(l, cc).e164
@@ -193,6 +206,7 @@ def _cola(pais: str) -> list[dict]:
         if claves & (enviados | suprimidos) or (dominio and dominio in (enviados | suprimidos)):
             return False
         if claimed_phones or claimed_emails or claimed_domains:
+            own_pending = False
             phone_keys = {
                 p for p in (
                     wa_e164,
@@ -202,14 +216,26 @@ def _cola(pais: str) -> list[dict]:
                 ) if p
             }
             if phone_keys & claimed_phones:
-                return False
+                entry = next((by_phone[p] for p in phone_keys if p in by_phone), None)
+                if _es_pendiente_propio(entry, current_user):
+                    own_pending = True
+                else:
+                    return False
+
+            dom_norm = agency_panel.extract_domain_normalized(l.url)
+            if dom_norm and dom_norm in claimed_domains:
+                entry = by_domain.get(dom_norm)
+                if _es_pendiente_propio(entry, current_user):
+                    own_pending = True
+                else:
+                    return False
+
             lead_emails = {(l.email or "").strip().lower()} | {(e or "").strip().lower() for e in (l.emails or [])}
             lead_emails.discard("")
             if lead_emails & claimed_emails:
-                return False
-            dom_norm = agency_panel.extract_domain_normalized(l.url)
-            if dom_norm and dom_norm in claimed_domains:
-                return False
+                entry = next((by_email[em] for em in lead_emails if em in by_email), None)
+                if not own_pending and not _es_pendiente_propio(entry, current_user):
+                    return False
         return True
 
     listos = [l for l in _leads(pais)
@@ -523,11 +549,14 @@ def _check_remoto(datos: dict) -> tuple[dict, int]:
     if lead is None:
         return {"ok": False, "error": "Lead no encontrado."}, 404
     cc = _CC_POR_PAIS[pais]
+    current_user = (agency_panel.AgencyPanelConfig.from_env().user_id or "").strip().lower()
     res = agency_panel.check_prospect_remote(lead, cc=cc)
     if res.get("offline"):
         local_res = _check_remoto_local(lead, cc)
         if local_res.get("claimed"):
-            return local_res, 200
+            res = local_res
+    if res.get("claimed") and _es_pendiente_propio(res.get("match"), current_user):
+        return {**res, "claimed": False, "own_pending": True}, 200
     return res, 200
 
 

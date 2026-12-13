@@ -144,6 +144,62 @@ def test_cola_excluye_leads_reclamados_por_el_equipo(tmp_path):
         assert [l["id"] for l in panel._cola("ar")] == ["libre"]
 
 
+def test_cola_y_check_permiten_pendientes_propios_pero_bloquean_companeros(tmp_path, monkeypatch):
+    leads = [
+        _lead("propio-pendiente", "11 5555-1001", email="uno@ejemplo.com", url="https://uno.com.ar"),
+        _lead("propio-contactado", "11 5555-1002", url="https://dos.com.ar"),
+    ]
+    claimed = {
+        "phones": ["5491155551001", "5491155551002"],
+        "emails": ["uno@ejemplo.com"],
+        "domains": ["uno.com.ar", "dos.com.ar"],
+        "byPhone": {
+            "5491155551001": {"owner_id": "felipe", "owner_name": "Felipe", "contacted_at": None},
+            "5491155551002": {"owner_id": "felipe", "owner_name": "Felipe", "contacted_at": "2026-12-10T12:00:00Z"},
+        },
+        "byDomain": {
+            "uno.com.ar": {"owner_id": "felipe", "owner_name": "Felipe", "contacted_at": None},
+            "dos.com.ar": {"owner_id": "felipe", "owner_name": "Felipe", "contacted_at": "2026-12-10T12:00:00Z"},
+        },
+        "count": 2,
+    }
+
+    monkeypatch.setenv("AGENCY_PANEL_URL", "https://panel.ejemplo.invalid")
+    monkeypatch.setenv("PROSPECTOR_USER_ID", "felipe")
+    with mock.patch.object(panel, "_dir_pais", lambda p: tmp_path), \
+         mock.patch.object(panel, "_leads", lambda p: leads), \
+         mock.patch.object(agency_panel, "fetch_claimed", return_value=claimed):
+        panel._invalidar_cache_claimed()
+        assert [l["id"] for l in panel._cola("ar")] == ["propio-pendiente"]
+
+        with mock.patch.object(
+            agency_panel,
+            "check_prospect_remote",
+            return_value={"ok": True, "claimed": True, "match": claimed["byPhone"]["5491155551001"]},
+        ):
+            chk_felipe, code = panel._check_remoto({"pais": "ar", "id": "propio-pendiente"})
+            assert code == 200
+            assert chk_felipe["claimed"] is False
+            assert chk_felipe["own_pending"] is True
+
+    # Para Simón, el pendiente de Felipe sigue bloqueado tanto en cola como en check_remoto
+    monkeypatch.setenv("PROSPECTOR_USER_ID", "simon")
+    with mock.patch.object(panel, "_dir_pais", lambda p: tmp_path), \
+         mock.patch.object(panel, "_leads", lambda p: leads), \
+         mock.patch.object(agency_panel, "fetch_claimed", return_value=claimed):
+        panel._invalidar_cache_claimed()
+        assert panel._cola("ar") == []
+
+        with mock.patch.object(
+            agency_panel,
+            "check_prospect_remote",
+            return_value={"ok": True, "claimed": True, "match": claimed["byPhone"]["5491155551001"]},
+        ):
+            chk_simon, code = panel._check_remoto({"pais": "ar", "id": "propio-pendiente"})
+            assert code == 200
+            assert chk_simon["claimed"] is True
+
+
 def test_tarea_enviado_whatsapp_y_mail_disparan_sync_best_effort(tmp_path):
     lead_wa = _lead("wa-1", "+5491155551111")
     lead_mail = _lead("mail-1", "+5491155552222", email="uno@ejemplo.com")
