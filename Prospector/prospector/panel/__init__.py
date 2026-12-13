@@ -654,6 +654,25 @@ class _Handler(BaseHTTPRequestHandler):
             if st in (200, 201):
                 _invalidar_cache_claimed()
             return self._json(data, st)
+        if ruta == "/api/remoto/importar":
+            from ..integrations.importar import parsear_prospectos_texto, subir_lote_prospectos
+            rubro_default = str(datos.get("rubro") or "").strip()
+            canal = str(datos.get("canal") or "whatsapp").strip() or "whatsapp"
+            origen = str(datos.get("origen") or "prospector").strip() or "prospector"
+            items = datos.get("items")
+            if not isinstance(items, list):
+                items = parsear_prospectos_texto(str(datos.get("texto") or ""), rubro_default=rubro_default)
+            if not items:
+                return self._json({"ok": False, "error": "No se detectaron prospectos válidos."}, 400)
+            res = subir_lote_prospectos(
+                items,
+                rubro_default=rubro_default,
+                origen=origen,
+                canal=canal,
+            )
+            if res.get("creados") or res.get("actualizados"):
+                _invalidar_cache_claimed()
+            return self._json(res, 200 if res.get("total") else 400)
         if ruta == "/api/remoto/bookings/cancel":
             st, data = agency_panel.panel_api_request(
                 "PATCH", "bookings", body={**datos, "action": "cancel"}

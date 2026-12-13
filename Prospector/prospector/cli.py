@@ -95,6 +95,26 @@ def _parser() -> argparse.ArgumentParser:
     rw.add_argument("--fecha", help="día real de esos envíos, AAAA-MM-DD (si no, queda sin fecha)")
     i = sub.add_parser("report", help="generar el informe HTML")
     i.add_argument("--minimo", type=int, default=0, help="score mínimo a incluir")
+
+    cg = sub.add_parser("cargar", help="subir un prospecto directo al panel compartido (D1)")
+    cg.add_argument("nombre", help="nombre del negocio o empresa")
+    cg.add_argument("--tel", "--telefono", dest="telefono", default="", help="teléfono o WhatsApp")
+    cg.add_argument("--rubro", default="", help="rubro o nicho del negocio")
+    cg.add_argument("--email", default="", help="email de contacto")
+    cg.add_argument("--web", default="", help="sitio web del negocio")
+    cg.add_argument("--contacto", default="", help="nombre de la persona de contacto")
+    cg.add_argument("--nota", default="", help="nota inicial o próxima acción")
+    cg.add_argument("--canal", default="whatsapp", help="whatsapp | email | phone | web | meeting")
+    cg.add_argument("--origen", default="prospector", help="prospector | direct | referral")
+    cg.add_argument("--usuario", default="", help="id de empleado (felipe, simon, mikeas)")
+
+    im = sub.add_parser("importar", help="subir un lote (CSV, JSON, TXT o stdin '-') al panel compartido")
+    im.add_argument("origen_datos", help="ruta a archivo (.csv/.json/.txt) o '-' para leer desde stdin")
+    im.add_argument("--rubro", default="", help="rubro por defecto si las filas no lo traen")
+    im.add_argument("--canal", default="whatsapp", help="whatsapp | email | phone | web | meeting")
+    im.add_argument("--origen", default="prospector", help="prospector | direct | referral")
+    im.add_argument("--usuario", default="", help="id de empleado (felipe, simon, mikeas)")
+
     for comando in (e, a, c, s, sub.choices["status"], i):
         comando.add_argument("--nicho", help="filtrar por parte de la búsqueda, sin distinguir tildes ni mayúsculas")
         comando.add_argument("--zona", help="filtrar por huso o alias (madrid, canarias, miami, texas, pacifico, ar)")
@@ -228,6 +248,70 @@ def main(argv: list[str] | None = None) -> int:
             migrate.recuperar_whatsapp(simular=not args.aplicar, fecha=args.fecha)
         elif args.comando == "report":
             report.generar(minimo=args.minimo, nicho=args.nicho, zona=args.zona)
+        elif args.comando == "cargar":
+            from .integrations.importar import subir_lote_prospectos
+            res = subir_lote_prospectos(
+                [{
+                    "nombre": args.nombre,
+                    "telefono": args.telefono,
+                    "rubro": args.rubro,
+                    "email": args.email,
+                    "web": args.web,
+                    "contacto": args.contacto,
+                    "nota": args.nota,
+                    "canal": args.canal,
+                }],
+                rubro_default=args.rubro,
+                origen=args.origen,
+                canal=args.canal,
+                usuario=args.usuario or None,
+            )
+            item = (res.get("detalle") or [{}])[0]
+            est = item.get("estado")
+            if est == "creado":
+                print(f"✓ Cargado: {item.get('nombre')} ({item.get('telefono') or 'sin tel'})")
+            elif est == "actualizado":
+                print(f"= Ya existía (actualizado): {item.get('nombre')}")
+            elif est == "conflicto":
+                print(f"✗ Ya contactado por {item.get('dueno')}: {item.get('nombre')}")
+                return 2
+            elif est == "pendiente":
+                print(f"! Sin conexión: guardado en pendientes ({item.get('error')})")
+            else:
+                print(f"✗ Error: {item.get('error') or 'no se pudo cargar'}")
+                return 1
+        elif args.comando == "importar":
+            from .integrations.importar import (
+                cargar_archivo_prospectos,
+                parsear_prospectos_texto,
+                subir_lote_prospectos,
+            )
+            if args.origen_datos == "-":
+                items = parsear_prospectos_texto(sys.stdin.read(), rubro_default=args.rubro)
+            else:
+                items = cargar_archivo_prospectos(args.origen_datos, rubro_default=args.rubro)
+            if not items:
+                print("No se detectaron prospectos válidos para importar.")
+                return 1
+            res = subir_lote_prospectos(
+                items,
+                rubro_default=args.rubro,
+                origen=args.origen,
+                canal=args.canal,
+                usuario=args.usuario or None,
+            )
+            print(
+                f"Importación lista ({res['total']}): "
+                f"{res['creados']} cargados · {res['actualizados']} actualizados · "
+                f"{res['conflictos']} ya tomados · {res['pendientes']} pendientes · {res['errores']} errores"
+            )
+            for row in res.get("detalle", []):
+                if row.get("estado") == "conflicto":
+                    print(f"  - Conflicto: {row.get('nombre')} -> ya tomado por {row.get('dueno')}")
+                elif row.get("estado") == "error":
+                    print(f"  - Error: {row.get('nombre')} -> {row.get('error')}")
+            if res["errores"] > 0 and res["creados"] == 0 and res["actualizados"] == 0 and res["pendientes"] == 0:
+                return 1
     except KeyboardInterrupt:
         log.warning("Interrumpido. Lo ya medido quedó guardado: "
                     "retomá con `py -m prospector audit --reanudar`.")

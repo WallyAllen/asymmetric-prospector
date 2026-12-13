@@ -25,6 +25,8 @@ py -m prospector status                              # estado del embudo
 py -m prospector lint                                # calidad de la redacción
 py -m prospector report                              # informe HTML
 py -m prospector respondio <clave> [--baja]          # contestó: fuera de la cola
+py -m prospector cargar "Empresa" --tel "11 5555-1234" --rubro "inmobiliarias"  # cargar 1 directo a D1
+py -m prospector importar lista.csv --rubro "inmobiliarias"  # lote CSV/JSON/TXT (o '-' desde stdin)
 pytest tests/                                        # la suite
 ```
 

@@ -1156,6 +1156,7 @@
           </div>
           <div class="acciones">
             <button type="button" id="btn-refresh-opps" class="tp-btn-secondary">Actualizar</button>
+            <button type="button" id="btn-open-bulk-import" class="tp-btn-secondary">Pegar lista</button>
             <button type="button" id="btn-open-new-opp" class="tp-btn-primary"><span data-icono="mas"></span>Nuevo prospecto</button>
           </div>
         </div>
@@ -1497,6 +1498,42 @@
         <div style="display: flex; gap: 10px;">
           <button type="button" id="btn-cancel-new-opp" class="tp-btn-secondary tp-btn-sm">Cancelar</button>
           <button type="submit" class="tp-btn-primary tp-btn-sm">Guardar prospecto</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<!-- Modal Pegar lista / Carga masiva -->
+<dialog id="bulk-import-modal" class="tp-modal" aria-labelledby="bulk-import-title">
+  <div class="tp-modal-head">
+    <h2 id="bulk-import-title">Pegar lista de prospectos</h2>
+    <button type="button" id="btn-close-bulk-import" class="tp-btn-icon" aria-label="Cerrar ventana">Cerrar</button>
+  </div>
+  <div class="tp-modal-body">
+    <form id="panel-bulk-import-form" class="tp-form-grid">
+      <div class="tp-field"><label for="bulk-rubro">Rubro por defecto</label><input id="bulk-rubro" name="rubro" placeholder="Ej. Inmobiliarias, Clínicas dentales"></div>
+      <div class="tp-field"><label for="bulk-canal">Canal</label>
+        <select id="bulk-canal" name="canal">
+          <option value="whatsapp">WhatsApp</option>
+          <option value="email">Email</option>
+          <option value="phone">Teléfono</option>
+        </select>
+      </div>
+      <div class="tp-field is-wide">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <label for="bulk-texto">Pegá una lista (uno por línea), CSV o JSON de Claude</label>
+          <label class="tp-btn-icon" style="cursor:pointer;">Cargar archivo .csv/.txt/.json<input id="bulk-file" type="file" accept=".csv,.tsv,.txt,.json" style="display:none;"></label>
+        </div>
+        <textarea id="bulk-texto" name="texto" rows="8" placeholder="Inmobiliaria Sur, 11 5555-1234&#10;Propiedades Norte | 11 4444-5678 | Inmobiliarias | https://norte.com.ar&#10;Estudio López - 221 555-9900 - info@lopez.com"></textarea>
+        <small id="bulk-line-count" style="color:var(--tp-muted);">0 líneas detectadas</small>
+      </div>
+      <div id="bulk-import-result" class="tp-notice is-wide" role="status" style="grid-column: 1 / -1; display: none;"></div>
+      <div class="tp-detail-actions">
+        <span style="font-size: 0.82rem; color: var(--tp-muted);">Los ya contactados por compañeros se omiten automáticamente.</span>
+        <div style="display: flex; gap: 10px;">
+          <button type="button" id="btn-cancel-bulk-import" class="tp-btn-secondary tp-btn-sm">Cerrar</button>
+          <button type="submit" id="btn-submit-bulk-import" class="tp-btn-primary tp-btn-sm">Cargar todos</button>
         </div>
       </div>
     </form>
@@ -2749,6 +2786,73 @@ $("panel-new-opp-form")?.addEventListener("submit", async (e) => {
     avisar(data.created ? "Prospecto registrado" : "Prospecto actualizado");
   } else if (statusEl) {
     statusEl.textContent = data.message || data.error || "Error al guardar.";
+  }
+});
+
+// Modal Pegar lista (importación masiva)
+const bulkModal = $("bulk-import-modal");
+const closeBulkModal = () => bulkModal?.close();
+$("btn-open-bulk-import")?.addEventListener("click", () => {
+  const resEl = $("bulk-import-result");
+  if (resEl) { resEl.style.display = "none"; resEl.textContent = ""; }
+  bulkModal?.showModal();
+  $("bulk-texto")?.focus();
+});
+$("btn-close-bulk-import")?.addEventListener("click", closeBulkModal);
+$("btn-cancel-bulk-import")?.addEventListener("click", closeBulkModal);
+bulkModal?.addEventListener("click", (e) => { if (e.target === bulkModal) closeBulkModal(); });
+
+function actualizarContadorLineasBulk() {
+  const txt = $("bulk-texto")?.value || "";
+  const n = txt.split(/\r?\n/).filter((l) => l.trim()).length;
+  const el = $("bulk-line-count");
+  if (el) el.textContent = `${n} línea${n === 1 ? "" : "s"} para procesar`;
+}
+$("bulk-texto")?.addEventListener("input", actualizarContadorLineasBulk);
+$("bulk-file")?.addEventListener("change", async (e) => {
+  const file = e.currentTarget?.files?.[0];
+  if (!file) return;
+  $("bulk-texto").value = await file.text();
+  actualizarContadorLineasBulk();
+});
+
+$("panel-bulk-import-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = $("btn-submit-bulk-import");
+  const resEl = $("bulk-import-result");
+  const texto = ($("bulk-texto")?.value || "").trim();
+  if (!texto) {
+    if (resEl) { resEl.className = "tp-notice tp-notice-warn is-wide"; resEl.style.display = "block"; resEl.textContent = "Pegá al menos un prospecto o cargá un archivo."; }
+    return;
+  }
+  btn.disabled = true;
+  const r = await apiStatus("/api/remoto/importar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      texto,
+      rubro: ($("bulk-rubro")?.value || "").trim(),
+      canal: $("bulk-canal")?.value || "whatsapp",
+      origen: "prospector",
+    }),
+  });
+  btn.disabled = false;
+  const d = r.data || {};
+  if (!resEl) return;
+  if (!r.ok && !d.total) {
+    resEl.className = "tp-notice tp-notice-danger is-wide";
+    resEl.style.display = "block";
+    resEl.textContent = d.error || "No se pudo importar la lista.";
+    return;
+  }
+  const resumen = `Listo (${d.total || 0}): ${d.creados || 0} cargados · ${d.actualizados || 0} actualizados · ${d.conflictos || 0} ya tomados · ${d.pendientes || 0} pendientes · ${d.errores || 0} errores.`;
+  const conflictos = (d.detalle || []).filter((x) => x.estado === "conflicto").map((x) => `${x.nombre} (${x.dueno})`);
+  resEl.className = `tp-notice ${(d.errores || 0) > 0 ? "tp-notice-warn" : "tp-notice-ok"} is-wide`;
+  resEl.style.display = "block";
+  resEl.textContent = conflictos.length ? `${resumen} Ya tomados: ${conflictos.join(", ")}.` : resumen;
+  if ((d.creados || 0) > 0 || (d.actualizados || 0) > 0) {
+    await cargarRemotoProspectos();
+    avisar(`${d.creados || 0} prospectos cargados`);
   }
 });
 
