@@ -645,9 +645,20 @@ class _Handler(BaseHTTPRequestHandler):
             st, data = agency_panel.panel_api_request("GET", "capacity", params=params)
             self._json(data, st)
         elif url.path == "/api/remoto/quote":
-            params = {k: q[k] for k in ("opportunityId",) if q.get(k)}
+            params = {k: q[k] for k in ("opportunityId", "includeCatalog") if q.get(k)}
             st, data = agency_panel.panel_api_request("GET", "quote", params=params)
             self._json(data, st)
+        elif url.path == "/api/cotizador/catalogo":
+            catalog_path = Path(__file__).resolve().parents[3] / "agencia" / "config" / "catalog.json"
+            try:
+                if catalog_path.is_file():
+                    data = json.loads(catalog_path.read_text(encoding="utf-8"))
+                    if isinstance(data, dict):
+                        self._json({"ok": True, "source": "workspace", "catalog": data}, 200)
+                        return
+            except (OSError, ValueError):
+                pass
+            self._json({"ok": False}, 200)
         elif url.path == "/api/remoto/metrics":
             params = {
                 k: q[k]

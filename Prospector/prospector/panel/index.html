@@ -438,7 +438,8 @@
   }
   .campo small { color: var(--tp-muted); font-size: 0.78rem; }
   input[type=text], input[type=url], input[type=password], input[type=search],
-  input[type=number], input[type=email], input[type=date], select, textarea {
+  input[type=number], input[type=email], input[type=date], select, textarea,
+  .tp-field input:not([type="checkbox"]):not([type="radio"]) {
     width: 100%;
     min-height: 40px;
     padding: 8px 12px;
@@ -448,7 +449,9 @@
     color: var(--tp-ink);
     outline: none;
   }
-  .tp-field input, .tp-field select, .tp-field textarea { background: var(--tp-surface); }
+  .tp-field input:not([type="checkbox"]):not([type="radio"]),
+  .tp-field select,
+  .tp-field textarea { background: var(--tp-surface); }
   input:focus, select:focus, textarea:focus { border-color: var(--tp-copper); }
   textarea { resize: vertical; min-height: 170px; line-height: 1.55; }
   .tp-field textarea { min-height: 78px; }
@@ -881,12 +884,388 @@
   }
   .aviso-flotante.ver { opacity: 1; transform: translateY(0); }
 
+  /* ───── Cotizador en vivo (v2) ───── */
+  .tp-q-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.32fr) minmax(350px, 0.98fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .tp-q-left { display: grid; gap: 16px; min-width: 0; }
+  .tp-q-right { min-width: 0; }
+  .tp-q-sticky {
+    position: sticky;
+    top: 76px;
+    display: grid;
+    gap: 16px;
+  }
+  .tp-q-card {
+    background: var(--tp-surface);
+    border: 1px solid var(--tp-line);
+    border-radius: var(--tp-radius);
+    padding: 18px 20px;
+    box-shadow: 0 2px 4px rgb(35 52 58 / 0.03), 0 10px 28px rgb(35 52 58 / 0.04);
+  }
+  .tp-q-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .tp-q-card-title {
+    margin: 0;
+    font: 400 1.15rem/1.2 var(--tp-font-serif);
+    color: var(--tp-slate);
+  }
+  .tp-q-step {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--tp-copper);
+  }
+  .tp-q-source-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    border: 1px solid var(--tp-line);
+    background: var(--tp-surface-soft);
+    color: var(--tp-muted);
+  }
+  .tp-q-source-pill.is-live { background: var(--tp-green-bg); border-color: #a9cbb6; color: var(--tp-green); }
+  .tp-q-source-pill.is-workspace { background: var(--tp-blue-bg); border-color: #b7cadf; color: var(--tp-blue); }
+  .tp-q-source-pill.is-offline { background: var(--tp-warn-bg); border-color: #d6bc8b; color: var(--tp-warn); }
+
+  .tp-q-opp-meta {
+    margin-top: 4px;
+    font-size: 0.8rem;
+    color: var(--tp-muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .tp-q-verticals {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 6px;
+  }
+  .tp-q-vertical {
+    text-align: left;
+    border: 1.5px solid var(--tp-line);
+    background: var(--tp-surface-soft);
+    border-radius: 12px;
+    padding: 12px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+  }
+  .tp-q-vertical:hover { border-color: var(--tp-copper-soft); background: var(--tp-surface); }
+  .tp-q-vertical.is-active {
+    border-color: var(--tp-copper);
+    background: var(--tp-copper-bg);
+    box-shadow: 0 0 0 1px var(--tp-copper);
+  }
+  .tp-q-vertical-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .tp-q-vtag {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--tp-canvas);
+    color: var(--tp-slate);
+    border: 1px solid var(--tp-line);
+  }
+  .tp-q-vtag.is-core { background: var(--tp-slate); color: #ffffff; border-color: var(--tp-slate); }
+  .tp-q-vprice { font-size: 0.8rem; font-weight: 700; color: var(--tp-copper); font-variant-numeric: tabular-nums; }
+  .tp-q-vname { font-size: 0.88rem; font-weight: 700; color: var(--tp-ink); line-height: 1.3; }
+  .tp-q-vdesc { font-size: 0.76rem; color: var(--tp-muted); line-height: 1.35; }
+
+  .tp-q-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .tp-q-chip {
+    border: 1px solid var(--tp-line-strong);
+    background: var(--tp-surface-soft);
+    color: var(--tp-ink);
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .tp-q-chip:hover { border-color: var(--tp-copper); }
+  .tp-q-chip.is-active {
+    background: var(--tp-slate);
+    border-color: var(--tp-slate);
+    color: #ffffff;
+  }
+
+  .tp-q-addons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .tp-q-addon-card {
+    border: 1.5px solid var(--tp-line);
+    border-radius: 12px;
+    padding: 11px 13px;
+    background: var(--tp-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: border-color 0.14s ease, background 0.14s ease;
+  }
+  .tp-q-addon-card.is-selected {
+    border-color: var(--tp-slate);
+    background: var(--tp-surface-soft);
+  }
+  .tp-q-addon-card.is-implied {
+    border-color: var(--tp-copper-soft);
+    background: #fcf7f3;
+  }
+  .tp-q-addon-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--tp-ink);
+    line-height: 1.35;
+  }
+  .tp-q-addon-head input {
+    width: 17px;
+    height: 17px;
+    margin-top: 2px;
+    flex: none;
+    accent-color: var(--tp-slate);
+  }
+  .tp-q-addon-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-left: 26px;
+    font-size: 0.76rem;
+    color: var(--tp-muted);
+  }
+  .tp-q-addon-price { font-weight: 700; color: var(--tp-copper); font-variant-numeric: tabular-nums; }
+  .tp-q-addon-verify {
+    margin-left: 26px;
+    padding: 6px 9px;
+    border-radius: 8px;
+    background: var(--tp-warn-bg);
+    border: 1px solid #d6bc8b;
+    font-size: 0.75rem;
+    color: var(--tp-warn);
+    display: grid;
+    gap: 5px;
+  }
+  .tp-q-addon-verify label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 700;
+    cursor: pointer;
+    color: var(--tp-ink);
+  }
+  .tp-q-addon-verify input { width: 15px; height: 15px; accent-color: var(--tp-green); }
+
+  .tp-q-seg {
+    display: inline-flex;
+    border: 1px solid var(--tp-line-strong);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--tp-surface-soft);
+  }
+  .tp-q-seg button {
+    border: 0;
+    background: transparent;
+    padding: 6px 12px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--tp-muted);
+    min-height: 36px;
+  }
+  .tp-q-seg button.is-active {
+    background: var(--tp-slate);
+    color: #ffffff;
+  }
+
+  .tp-q-subpanel {
+    margin-top: 12px;
+    padding: 14px;
+    border-radius: 12px;
+    border: 1px dashed var(--tp-line-strong);
+    background: var(--tp-surface-soft);
+    display: grid;
+    gap: 12px;
+  }
+  .tp-q-optb-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .tp-q-optb-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--tp-line-strong);
+    background: var(--tp-surface);
+    font-size: 0.76rem;
+    cursor: pointer;
+  }
+  .tp-q-optb-check input { width: 14px; height: 14px; accent-color: var(--tp-slate); }
+
+  .tp-q-status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .tp-q-price-hero {
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--tp-surface-soft);
+    border: 1px solid var(--tp-line);
+    margin-bottom: 12px;
+  }
+  .tp-q-price-main {
+    font: 400 1.95rem/1.05 var(--tp-font-serif);
+    color: var(--tp-slate);
+    font-variant-numeric: tabular-nums;
+  }
+  .tp-q-price-mep {
+    margin-top: 4px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--tp-copper);
+    font-variant-numeric: tabular-nums;
+  }
+  .tp-q-price-split {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--tp-line);
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 0.8rem;
+    color: var(--tp-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .tp-q-breakdown {
+    display: grid;
+    gap: 6px;
+    font-size: 0.83rem;
+    margin-bottom: 12px;
+  }
+  .tp-q-b-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--tp-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .tp-q-b-row.is-muted { color: var(--tp-muted); font-size: 0.79rem; }
+  .tp-q-b-row.is-total {
+    padding-top: 6px;
+    border-top: 1px solid var(--tp-line);
+    font-weight: 700;
+  }
+  .tp-q-optb-box {
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid #b7cadf;
+    background: var(--tp-blue-bg);
+    margin-bottom: 12px;
+    font-size: 0.83rem;
+  }
+  .tp-q-effort-box {
+    padding: 10px 13px;
+    border-radius: 10px;
+    border: 1px solid var(--tp-line);
+    background: var(--tp-surface-soft);
+    font-size: 0.8rem;
+    display: grid;
+    gap: 5px;
+  }
+
+  .tp-q-alerts { display: grid; gap: 8px; }
+  .tp-q-alert-item {
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    border: 1px solid var(--tp-line);
+  }
+  .tp-q-alert-item.is-block { background: var(--tp-danger-bg); border-color: #d8a7a5; color: var(--tp-danger); }
+  .tp-q-alert-item.is-warn { background: var(--tp-warn-bg); border-color: #d6bc8b; color: var(--tp-warn); }
+  .tp-q-alert-item strong { display: block; font-size: 0.83rem; margin-bottom: 2px; }
+  .tp-q-checklist {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 6px;
+  }
+  .tp-q-checklist li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 0.81rem;
+    color: var(--tp-ink);
+  }
+  .tp-q-checklist input { width: 15px; height: 15px; margin-top: 3px; flex: none; accent-color: var(--tp-green); }
+
+  .tp-q-message-box textarea {
+    min-height: 225px;
+    font-size: 0.88rem;
+    line-height: 1.52;
+    background: var(--tp-surface);
+  }
+  .tp-q-history { margin-top: 22px; }
+  .tp-q-history-list { display: grid; gap: 10px; }
+  .tp-q-history-row {
+    border: 1px solid var(--tp-line);
+    border-radius: 12px;
+    padding: 12px 14px;
+    background: var(--tp-surface-soft);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .tp-q-history-main { display: grid; gap: 3px; min-width: 0; }
+  .tp-q-history-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
   /* ───── Responsive ───── */
   @media (max-width: 1120px) {
     .tp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .tp-row-toggle { grid-template-columns: 5.4rem minmax(0, 1.3fr) 8.2rem 7.4rem 20px; }
     .tp-date-col { display: none; }
     .contacto { grid-template-columns: 1fr; }
+    .tp-q-layout { grid-template-columns: 1fr; }
+    .tp-q-sticky { position: static; }
   }
   @media (max-width: 960px) {
     .tp-shell { grid-template-columns: 1fr; }
@@ -912,7 +1291,7 @@
     .tp-main { padding: 20px 16px 48px; }
   }
   @media (max-width: 760px) {
-    .paises, .fila-campos, .tp-form-grid, .tp-detail-grid { grid-template-columns: 1fr; }
+    .paises, .fila-campos, .tp-form-grid, .tp-detail-grid, .tp-q-verticals, .tp-q-addons { grid-template-columns: 1fr; }
     .tp-row { flex-wrap: wrap; }
     .tp-row-toggle {
       flex-basis: 100%;
@@ -1296,83 +1675,329 @@
         </div>
       </section>
 
-      <!-- ═════════ 8. COTIZADOR (PANEL D1) ═════════ -->
+      <!-- ═════════ 8. COTIZADOR EN VIVO (v2) ═════════ -->
       <section class="vista" id="vista-cotizador" hidden>
         <div class="tp-heading">
           <div>
-            <span class="tp-eyebrow">Panel compartido (D1)</span>
-            <h1>Cotizador asistido</h1>
-            <p>Evalúa alcance, faltantes obligatorios, esfuerzo estimado y reglas de escalamiento directo contra el servidor del equipo.</p>
+            <span class="tp-eyebrow">Cotizador comercial · Ficha <span id="q-catalog-version">Plantilla offline</span></span>
+            <h1>Cotizador en vivo</h1>
+            <p>Calculá alcance, montos en USD/ARS con MEP, alertas antes de prometer, cruce con capacidad y mensaje listo para WhatsApp o mail — incluso sin conexión.</p>
           </div>
+          <span id="q-catalog-badge" class="tp-q-source-pill is-offline">Offline embebido</span>
         </div>
         <div id="cotizadorOfflineNotice"></div>
-        <div class="tp-surface tp-section-body">
-          <form id="panel-quote-form" class="tp-form-grid">
-            <div class="tp-field">
-              <label for="q-offer">Oferta *</label>
-              <select id="q-offer" name="offerId">
-                <option value="web-inmobiliaria">Web Inmobiliaria</option>
-                <option value="web-emprendimiento">Web Emprendimiento</option>
-              </select>
+
+        <div class="tp-q-layout">
+          <!-- Columna izquierda: configuración -->
+          <div class="tp-q-left">
+            <div class="tp-q-card">
+              <div class="tp-q-card-head">
+                <h2 class="tp-q-card-title">1. Prospecto y vertical</h2>
+                <span class="tp-q-step">Contexto</span>
+              </div>
+              <div class="tp-form-grid">
+                <div class="tp-field is-wide">
+                  <label for="q-opp-select">Prospecto vinculado (opcional)</label>
+                  <select id="q-opp-select">
+                    <option value="">-- Sin prospecto vinculado (cotización libre) --</option>
+                  </select>
+                  <div id="q-opp-meta" class="tp-q-opp-meta" hidden></div>
+                </div>
+                <div class="tp-field">
+                  <label for="q-client-name">Nombre del contacto / cliente</label>
+                  <input id="q-client-name" type="text" placeholder="Ej. Martín">
+                </div>
+                <div class="tp-field">
+                  <label for="q-project-name">Empresa / proyecto / marca</label>
+                  <input id="q-project-name" type="text" placeholder="Ej. Inmobiliaria Sur / Loteo Las Piedras">
+                </div>
+                <div class="tp-field is-wide">
+                  <span>Vertical del catálogo</span>
+                  <div id="q-verticals" class="tp-q-verticals"></div>
+                </div>
+              </div>
             </div>
-            <div class="tp-field">
-              <label for="q-opp-id">ID Oportunidad (para registrar log)</label>
-              <input id="q-opp-id" name="opportunityId" placeholder="Opcional">
+
+            <div class="tp-q-card">
+              <div class="tp-q-card-head">
+                <h2 class="tp-q-card-title">2. Alcance y operación</h2>
+                <span class="tp-q-step">Ficha técnica</span>
+              </div>
+              <div class="tp-form-grid">
+                <div class="tp-field">
+                  <label for="q-subtype">Tipo de proyecto</label>
+                  <select id="q-subtype">
+                    <option value="cartera">Inmobiliaria / cartera</option>
+                    <option value="loteo">Loteo / barrio</option>
+                    <option value="edificio">Edificio / torre</option>
+                    <option value="complejo">Complejo turístico</option>
+                  </select>
+                </div>
+                <div class="tp-field">
+                  <label for="q-delivery">Formato de entrega</label>
+                  <select id="q-delivery">
+                    <option value="new_site">Sitio web nuevo</option>
+                    <option value="embed_existing_site">Módulo integrado en web actual</option>
+                  </select>
+                </div>
+                <div class="tp-field">
+                  <label id="q-qty-label" for="q-qty">Cantidad de propiedades</label>
+                  <input id="q-qty" type="number" min="1" step="1" placeholder="Ej. 25">
+                  <div id="q-qty-chips" class="tp-q-chips"></div>
+                </div>
+                <div class="tp-field">
+                  <label for="q-loading">Modalidad de carga</label>
+                  <select id="q-loading">
+                    <option value="manual_initial">Carga inicial manual (incluida)</option>
+                    <option value="self_managed_panel">Panel autoadministrable</option>
+                    <option value="crm_sync">Sincronización CRM / API</option>
+                  </select>
+                </div>
+                <div class="tp-field">
+                  <label for="q-material">Material de origen</label>
+                  <select id="q-material">
+                    <option value="client_ready">Listo por cliente</option>
+                    <option value="spreadsheet_and_photos">Planilla y fotos</option>
+                    <option value="render_and_masterplan">Renders y masterplan</option>
+                    <option value="needs_cleanup">Requiere limpieza</option>
+                  </select>
+                </div>
+                <div class="tp-field">
+                  <label for="q-integration">Integración externa</label>
+                  <select id="q-integration">
+                    <option value="none">Sin integración</option>
+                    <option value="tokko_api">Tokko Broker API</option>
+                  </select>
+                </div>
+                <div class="tp-field is-wide" style="gap:8px;">
+                  <label id="q-int-verified-wrap" class="tp-check-row" hidden>
+                    <input id="q-int-verified" type="checkbox">
+                    <span>Integración verificada (plan activo, API key y endpoints confirmados)</span>
+                  </label>
+                  <label id="q-migration-wrap" class="tp-check-row">
+                    <input id="q-migration" type="checkbox">
+                    <span>Incluye migración / normalización de cartera inicial</span>
+                  </label>
+                </div>
+                <div id="q-emprendimiento-fields" class="tp-field is-wide" hidden>
+                  <div class="tp-form-grid">
+                    <div class="tp-field">
+                      <label for="q-map-mode">Plano interactivo</label>
+                      <select id="q-map-mode">
+                        <option value="none">Sin plano interactivo</option>
+                        <option value="2d_interactive">Plano 2D interactivo (SVG/lotes)</option>
+                        <option value="3d_rotatable">Modelo 3D giratorio (requiere escalar)</option>
+                      </select>
+                    </div>
+                    <div class="tp-field">
+                      <label for="q-masterplan-quality">Archivo del masterplan</label>
+                      <select id="q-masterplan-quality">
+                        <option value="vector_ready">Vectorial / CAD listo</option>
+                        <option value="image_needs_redraw">Imagen / PDF sin vector (redibujo)</option>
+                      </select>
+                    </div>
+                    <div class="tp-field">
+                      <label for="q-project-count">Cantidad de emprendimientos</label>
+                      <input id="q-project-count" type="number" min="1" step="1" value="1">
+                    </div>
+                    <div class="tp-field" style="justify-content:center;">
+                      <label class="tp-check-row">
+                        <input id="q-map-verified" type="checkbox">
+                        <span>Masterplan SVG / nomenclatura verificada</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div class="tp-field">
-              <label for="q-qty">Cantidad (propiedades o unidades/lotes)</label>
-              <input id="q-qty" name="quantity" type="number" min="0" placeholder="Ej. 25">
+
+            <div class="tp-q-card">
+              <div class="tp-q-card-head">
+                <h2 class="tp-q-card-title">3. Módulos adicionales</h2>
+                <span class="tp-q-step">Opcionales</span>
+              </div>
+              <div id="q-addons-grid" class="tp-q-addons"></div>
             </div>
-            <div class="tp-field">
-              <label for="q-loading">Modalidad de carga</label>
-              <select id="q-loading" name="loadingMode">
-                <option value="">-- Seleccionar --</option>
-                <option value="manual_initial">Carga inicial manual</option>
-                <option value="self_managed_panel">Panel autoadministrable</option>
-                <option value="crm_sync">Sincronización CRM</option>
-              </select>
+
+            <div class="tp-q-card">
+              <div class="tp-q-card-head">
+                <h2 class="tp-q-card-title">4. Moneda, condiciones y Opción B</h2>
+                <span class="tp-q-step">Cierre comercial</span>
+              </div>
+              <div class="tp-form-grid">
+                <div class="tp-field">
+                  <span>Moneda de presentación</span>
+                  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                    <div class="tp-q-seg" role="group" aria-label="Moneda">
+                      <button type="button" id="q-currency-usd" data-q-currency="USD">USD</button>
+                      <button type="button" id="q-currency-ars" data-q-currency="ARS">ARS</button>
+                    </div>
+                    <label class="tp-check-row" style="font-size:0.8rem;">
+                      <input id="q-show-mep" type="checkbox" checked>
+                      <span>Mostrar MEP en texto</span>
+                    </label>
+                  </div>
+                </div>
+                <div class="tp-field">
+                  <label for="q-mep-rate">Dólar MEP de referencia</label>
+                  <input id="q-mep-rate" type="number" min="1" step="1" value="1675">
+                </div>
+                <div class="tp-field">
+                  <label for="q-discount">Descuento solicitado (%)</label>
+                  <input id="q-discount" type="number" min="0" max="100" step="1" value="0">
+                </div>
+                <div class="tp-field">
+                  <label for="q-deadline">Plazo pedido (días)</label>
+                  <input id="q-deadline" type="number" min="1" step="1" placeholder="Estándar de ficha">
+                </div>
+                <div class="tp-field">
+                  <label for="q-revisions">Rondas de cambios</label>
+                  <input id="q-revisions" type="number" min="1" step="1" value="2">
+                </div>
+                <div class="tp-field">
+                  <label for="q-asof">Fecha de referencia</label>
+                  <input id="q-asof" type="date">
+                </div>
+                <div class="tp-field is-wide" style="gap:8px;">
+                  <label class="tp-check-row">
+                    <input id="q-maintenance" type="checkbox">
+                    <span id="q-maintenance-label">Incluir abono mensual opcional de mantenimiento</span>
+                  </label>
+                  <label class="tp-check-row">
+                    <input id="q-custom" type="checkbox">
+                    <span>Solicita alcance fuera de ficha estándar</span>
+                  </label>
+                </div>
+                <div id="q-custom-notes-wrap" class="tp-field is-wide" hidden>
+                  <label for="q-custom-notes">Detalle del alcance a medida</label>
+                  <input id="q-custom-notes" type="text" placeholder="Ej. Portal multi-sucursal con login">
+                </div>
+                <div class="tp-field">
+                  <label for="q-manual-adj">Ajuste manual (+/- en moneda activa)</label>
+                  <input id="q-manual-adj" type="number" step="1" value="0">
+                </div>
+                <div class="tp-field">
+                  <label for="q-manual-reason">Motivo del ajuste manual</label>
+                  <input id="q-manual-reason" type="text" placeholder="Ej. Carga extra o bonificación">
+                </div>
+                <div class="tp-field is-wide">
+                  <label for="q-courtesy">Cortesía incluida en propuesta (opcional)</label>
+                  <input id="q-courtesy" type="text" placeholder="Ej. Configuración inicial de Google Analytics y Search Console">
+                </div>
+                <div class="tp-field is-wide">
+                  <label class="tp-check-row">
+                    <input id="q-optb-enabled" type="checkbox">
+                    <span><strong>Comparar con Opción B</strong> (armar alternativa en la misma propuesta)</span>
+                  </label>
+                  <div id="q-optb-panel" class="tp-q-subpanel" hidden>
+                    <div class="tp-form-grid">
+                      <div class="tp-field is-wide">
+                        <label for="q-optb-label">Nombre de la Opción B</label>
+                        <input id="q-optb-label" type="text" value="Opción B (+ adicionales)" placeholder="Opción B (+ adicionales)">
+                      </div>
+                      <div class="tp-field">
+                        <label for="q-optb-loading">Modalidad de carga en Opción B</label>
+                        <select id="q-optb-loading">
+                          <option value="">Igual que Opción A</option>
+                          <option value="manual_initial">Carga inicial manual</option>
+                          <option value="self_managed_panel">Panel autoadministrable</option>
+                          <option value="crm_sync">Sincronización CRM</option>
+                        </select>
+                      </div>
+                      <div class="tp-field">
+                        <label for="q-optb-maintenance">Mantenimiento en Opción B</label>
+                        <select id="q-optb-maintenance">
+                          <option value="">Igual que Opción A</option>
+                          <option value="true">Incluir abono mensual</option>
+                          <option value="false">Sin abono mensual</option>
+                        </select>
+                      </div>
+                      <div class="tp-field is-wide">
+                        <span>Sumar adicionales en Opción B</span>
+                        <div id="q-optb-extra-addons" class="tp-q-optb-checks"></div>
+                      </div>
+                      <div class="tp-field is-wide">
+                        <span>Quitar adicionales en Opción B</span>
+                        <div id="q-optb-remove-addons" class="tp-q-optb-checks"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div class="tp-field">
-              <label for="q-material">Material de origen</label>
-              <select id="q-material" name="sourceMaterial">
-                <option value="">-- Seleccionar --</option>
-                <option value="client_ready">Listo por cliente</option>
-                <option value="spreadsheet_and_photos">Planilla y fotos</option>
-                <option value="render_and_masterplan">Renders y masterplan</option>
-                <option value="needs_cleanup">Requiere limpieza</option>
-              </select>
+          </div>
+
+          <!-- Columna derecha sticky: resumen, alertas y mensaje -->
+          <div class="tp-q-right">
+            <div class="tp-q-sticky">
+              <div class="tp-q-card" id="q-summary-card">
+                <div class="tp-q-status-row">
+                  <span id="q-eval-status" class="chip ok">Cotizable</span>
+                  <span id="q-eval-meta" class="sub"></span>
+                </div>
+                <div id="q-disclaimer" class="tp-notice tp-notice-warn" style="margin-bottom:12px;padding:8px 12px;font-size:0.78rem;"></div>
+                <div id="q-summary-body"></div>
+              </div>
+
+              <div class="tp-q-card" id="q-alerts-card">
+                <div class="tp-q-card-head" style="margin-bottom:10px;">
+                  <h2 class="tp-q-card-title">Antes de prometer</h2>
+                  <span class="tp-q-step">Control</span>
+                </div>
+                <div id="q-alerts-list" class="tp-q-alerts"></div>
+                <div id="q-checklist-box"></div>
+              </div>
+
+              <div class="tp-q-card tp-q-message-box" id="q-message-card">
+                <div class="tp-q-card-head" style="margin-bottom:10px;">
+                  <h2 class="tp-q-card-title">Mensaje listo para enviar</h2>
+                  <div class="tp-q-seg" role="group" aria-label="Canal de mensaje">
+                    <button type="button" id="q-ch-wa" data-q-channel="whatsapp_felipe" class="is-active">WhatsApp</button>
+                    <button type="button" id="q-ch-email" data-q-channel="email_formal">Email</button>
+                  </div>
+                </div>
+                <div class="tp-form-grid" style="margin-bottom:10px;">
+                  <div class="tp-field">
+                    <label for="q-validity-days">Vigencia (días)</label>
+                    <input id="q-validity-days" type="number" min="1" step="1" value="7">
+                  </div>
+                  <div id="q-email-subject-wrap" class="tp-field" hidden>
+                    <label for="q-msg-subject">Asunto del email</label>
+                    <input id="q-msg-subject" type="text" placeholder="Propuesta web">
+                  </div>
+                </div>
+                <div class="tp-field">
+                  <label for="q-msg-body">Texto editable (3 capas separadas)</label>
+                  <textarea id="q-msg-body"></textarea>
+                </div>
+                <div class="acciones" style="margin-top:12px;">
+                  <button type="button" id="q-btn-copy" class="tp-btn-secondary tp-btn-sm">Copiar mensaje</button>
+                  <button type="button" id="q-btn-wa" class="tp-btn-secondary tp-btn-sm">Abrir WhatsApp</button>
+                  <button type="button" id="q-btn-regen" class="tp-btn-secondary tp-btn-sm">Regenerar</button>
+                  <button type="button" id="q-btn-save" class="tp-btn-primary tp-btn-sm">Guardar cotización en D1</button>
+                </div>
+                <small id="q-save-status" class="sub" style="display:block;margin-top:8px;"></small>
+              </div>
             </div>
-            <div class="tp-field">
-              <label for="q-integration">Integración</label>
-              <select id="q-integration" name="integrationType">
-                <option value="">-- Seleccionar --</option>
-                <option value="none">Sin integración</option>
-                <option value="tokko_api">Tokko Broker API</option>
-              </select>
+          </div>
+        </div>
+
+        <!-- Historial de cotizaciones -->
+        <div class="tp-q-card tp-q-history">
+          <div class="tp-q-card-head">
+            <div>
+              <h2 class="tp-q-card-title">Historial de cotizaciones (D1)</h2>
+              <small class="sub">Reabrí cualquier evaluación guardada para retomar valores y recalcular.</small>
             </div>
-            <div class="tp-field">
-              <label for="q-discount">Descuento solicitado (%)</label>
-              <input id="q-discount" name="requestedDiscountPercent" type="number" value="0">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div class="tp-q-seg" role="group" aria-label="Filtro historial">
+                <button type="button" id="q-hist-filter-opp" data-q-hist-filter="opportunity">Del prospecto</button>
+                <button type="button" id="q-hist-filter-all" data-q-hist-filter="all" class="is-active">Todas</button>
+              </div>
+              <button type="button" id="q-hist-refresh" class="tp-btn-secondary tp-btn-sm">Actualizar</button>
             </div>
-            <div class="tp-field">
-              <label for="q-deadline">Plazo pedido (días)</label>
-              <input id="q-deadline" name="requestedDeadlineDays" type="number" placeholder="Ej. 14">
-            </div>
-            <div class="tp-field">
-              <label for="q-asof">Fecha de consulta</label>
-              <input id="q-asof" name="asOfDate" type="date">
-            </div>
-            <div class="tp-field" style="gap: 8px; align-content: center;">
-              <label class="tp-check-row"><input id="q-int-verified" name="integrationVerified" type="checkbox"><span>Integración API verificada</span></label>
-              <label class="tp-check-row"><input id="q-map" name="hasInteractiveMap" type="checkbox"><span>Incluye plano interactivo</span></label>
-              <label class="tp-check-row"><input id="q-map-verified" name="interactiveMapVerified" type="checkbox"><span>Masterplan SVG verificado</span></label>
-              <label class="tp-check-row"><input id="q-custom" name="customScopeRequested" type="checkbox"><span>Solicita alcance fuera de ficha</span></label>
-            </div>
-            <div style="grid-column: 1 / -1;">
-              <button type="submit" class="tp-btn-primary">Evaluar cotización y registrar log</button>
-            </div>
-          </form>
-          <div id="panel-quote-output" style="margin-top: 18px;"></div>
+          </div>
+          <div id="q-history-body" class="tp-q-history-list"></div>
         </div>
       </section>
 
@@ -1729,7 +2354,7 @@ function irA(vista) {
   if (vistaActual === "prospectos") cargarRemotoProspectos();
   if (vistaActual === "agenda") cargarRemotoAgenda();
   if (vistaActual === "capacidad") cargarRemotoCapacidad();
-  if (vistaActual === "cotizador") verificarEstadoCotizador();
+  if (vistaActual === "cotizador") abrirVistaCotizador();
   if (vistaActual === "metricas") cargarRemotoMetricas();
 }
 document.querySelectorAll("nav .ir").forEach((b) => b.onclick = () => irA(b.dataset.vista));
@@ -2330,6 +2955,7 @@ async function cargarRemotoProspectos(silent = false) {
     panelState.loaded.opps = true;
     populateRubroFilter();
     renderOpportunities();
+    if (typeof populateQuoteProspectSelect === "function") populateQuoteProspectSelect();
   } else {
     if (!silent) {
       renderOfflineNotice("prospectosOfflineNotice", res, () => cargarRemotoProspectos(false));
@@ -2626,8 +3252,7 @@ function renderOpportunities() {
     quoteJump.className = "tp-btn-secondary tp-btn-sm";
     quoteJump.textContent = "Llevar a Cotizador";
     quoteJump.addEventListener("click", () => {
-      if ($("q-opp-id")) $("q-opp-id").value = opp.id;
-      irA("cotizador");
+      llevarProspectoACotizador(opp);
     });
 
     const saveBtn = document.createElement("button");
@@ -3081,95 +3706,2017 @@ $("cap-reserve-form")?.addEventListener("submit", async (e) => {
   }
 });
 
-/* ───────── 8. COTIZADOR (D1) ───────── */
-function verificarEstadoCotizador() {
-  if (!equipoEstado.configured && !equipoEstado.connected) {
-    renderOfflineNotice("cotizadorOfflineNotice", { ok: false, data: { error: "Equipo no configurado" } }, verificarEstadoCotizador);
+/* ───────── 8. COTIZADOR EN VIVO (v2) ───────── */
+const QUOTE_PREFS_KEY = "taren_quote_prefs_v1";
+const DEFAULT_QUOTE_CATALOG = {
+  schema_version: "1.0",
+  status: "offline_template",
+  version: "0.0.0-template",
+  valid_until: "2099-12-31",
+  approver: "{{APPROVER}}",
+  approved: false,
+  agency_brand_placeholder: "{{AGENCY_BRAND_NAME}}",
+  agency_domain_placeholder: "{{AGENCY_DOMAIN}}",
+  pricing_disclaimer: "Plantilla offline sin tarifas cargadas. Conectá el panel del equipo o cargá catalog.json local para usar precios vigentes.",
+  currency: "USD",
+  currency_status: "offline_template",
+  currency_placeholder: "{{PHASE_0_CURRENCY}}",
+  default_mep_rate_placeholder: 1,
+  supported_display_currencies: ["USD", "ARS"],
+  taxes: { status: "draft_pending_phase_0", included: false, label: "{{PHASE_0_TAX_REGIME}}", rate_percent: 0 },
+  payment_terms: {
+    status: "offline_template",
+    deposit_percent: 50,
+    balance_percent: 50,
+    rule: "Seña acreditada y alcance aceptado por escrito para iniciar producción; saldo antes de transferir accesos finales.",
+  },
+  discount_policy: {
+    status: "offline_template",
+    max_authorized_discount_percent: 0,
+    requires_human_approval_above_percent: 0,
+    note: "Cualquier descuento requiere aprobación humana explícita.",
+  },
+  offers: [
+    {
+      id: "web-inmobiliaria",
+      segment: "core",
+      name: "Web para inmobiliaria con cartera activa",
+      buyer_profile: "Inmobiliaria con propiedades activas en venta o alquiler",
+      status: "offline_template",
+      version: "0.0.0-template",
+      valid_until: "2099-12-31",
+      approver: "{{APPROVER}}",
+      is_placeholder_pricing: true,
+      base_price_placeholder: 0,
+      base_price_usd_placeholder: 0,
+      base_price_ref: "{{TARIFA_BASE_WEB_INMOBILIARIA}}",
+      required_fields: ["property_count", "loading_mode", "source_material", "integration_type"],
+      limits: {
+        quantity_field: "property_count",
+        min_quantity: 1,
+        max_quantity: 60,
+        quantity_description: "Carga inicial incluida por el equipo hasta 60 propiedades (con panel propio el cliente autogestiona sin tope comercial)",
+        allowed_loading_modes: ["manual_initial", "self_managed_panel", "crm_sync"],
+        included_loading_mode: "manual_initial",
+        allowed_source_materials: ["client_ready", "spreadsheet_and_photos", "needs_cleanup"],
+        verified_integration_types: ["none", "tokko_api"],
+        revisions_included: 2,
+        min_lead_time_days: 14,
+        delivery_estimate_hours: { total_hours: 15, critical_skill_hours: 4, is_placeholder: true },
+      },
+      quantity_tiers: [
+        { min: 1, max: 25, surcharge_placeholder: 0, surcharge_usd_placeholder: 0, surcharge_ref: "{{RECARGO_TRAMO_1_25_PROPIEDADES}}" },
+        { min: 26, max: 60, surcharge_placeholder: 0, surcharge_usd_placeholder: 0, surcharge_ref: "{{RECARGO_TRAMO_26_60_PROPIEDADES}}" },
+      ],
+      compatible_addons: [
+        { id: "panel-autoadministrable", name: "Panel autoadministrable de propiedades", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_PANEL_CARTERA}}", is_placeholder: true, requires_verification: false, effort_hours: { total_hours: 6, critical_skill_hours: 2 } },
+        { id: "creador-redes-qr", name: "Creador de placas y carruseles para Instagram con QR", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_CREADOR_REDES_QR}}", is_placeholder: true, requires_verification: false, effort_hours: { total_hours: 4, critical_skill_hours: 1 } },
+        { id: "crm-consultas-agenda", name: "Seguimiento de consultas, agenda de visitas y reportes en panel", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_CRM_CONSULTAS_AGENDA}}", is_placeholder: true, requires_verification: false, effort_hours: { total_hours: 8, critical_skill_hours: 2 } },
+        { id: "listado-privado-propiedades", name: "Listado privado filtrable para compartir cartera", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_LISTADO_PRIVADO}}", is_placeholder: true, requires_verification: false, effort_hours: { total_hours: 4, critical_skill_hours: 1 } },
+        { id: "migracion-cartera-inicial", name: "Migración y normalización de cartera desde planilla o portales", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_MIGRACION_CARTERA}}", is_placeholder: true, requires_verification: false, effort_hours: { total_hours: 5, critical_skill_hours: 1 } },
+        { id: "integracion-tokko", name: "Integración verificada con Tokko Broker API", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_INTEGRACION_TOKKO}}", is_placeholder: true, requires_verification: true, verification_type: "integration", verification_note: "Requiere confirmar plan activo, API key y documentación de endpoints del cliente antes de cotizar.", effort_hours: { total_hours: 8, critical_skill_hours: 3 } },
+      ],
+      recurring_costs: {
+        client_owned_infra: { description: "Dominio propio y cuenta de Cloudflare Pages a nombre del cliente (pago directo a proveedores)", agency_fee_placeholder: 0 },
+        optional_maintenance: { status: "offline_template", name: "Abono mensual acotado de soporte y ajustes menores", monthly_price_placeholder: 0, monthly_price_usd_placeholder: 0, price_ref: "{{ABONO_MENSUAL_INMOBILIARIA}}", is_placeholder: true, excluded: "Excluye desarrollos nuevos o rediseños completos." },
+      },
+    },
+    {
+      id: "web-emprendimiento",
+      segment: "core",
+      name: "Web para emprendimiento o desarrollo inmobiliario en comercialización",
+      buyer_profile: "Desarrolladora o inmobiliaria que comercializa un loteo, edificio o emprendimiento activo",
+      status: "offline_template",
+      version: "0.0.0-template",
+      valid_until: "2099-12-31",
+      approver: "{{APPROVER}}",
+      is_placeholder_pricing: true,
+      base_price_placeholder: 0,
+      base_price_usd_placeholder: 0,
+      base_price_ref: "{{TARIFA_BASE_WEB_EMPRENDIMIENTO}}",
+      required_fields: ["unit_count", "loading_mode", "source_material", "has_interactive_map", "integration_type"],
+      limits: {
+        quantity_field: "unit_count",
+        min_quantity: 1,
+        max_quantity: 500,
+        quantity_description: "Hasta 500 lotes o unidades funcionales en un emprendimiento",
+        allowed_loading_modes: ["manual_initial", "self_managed_panel", "crm_sync"],
+        included_loading_mode: "manual_initial",
+        allowed_source_materials: ["client_ready", "spreadsheet_and_photos", "render_and_masterplan", "needs_cleanup"],
+        verified_integration_types: ["none", "tokko_api"],
+        revisions_included: 2,
+        min_lead_time_days: 18,
+        delivery_estimate_hours: { total_hours: 30, critical_skill_hours: 10, is_placeholder: true },
+      },
+      quantity_tiers: [
+        { min: 1, max: 80, surcharge_placeholder: 0, surcharge_usd_placeholder: 0, surcharge_ref: "{{RECARGO_TRAMO_1_80_UNIDADES}}" },
+        { min: 81, max: 250, surcharge_placeholder: 0, surcharge_usd_placeholder: 0, surcharge_ref: "{{RECARGO_TRAMO_81_250_UNIDADES}}" },
+        { min: 251, max: 500, surcharge_placeholder: 0, surcharge_usd_placeholder: 0, surcharge_ref: "{{RECARGO_TRAMO_251_500_UNIDADES}}" },
+      ],
+      compatible_addons: [
+        { id: "plano-interactivo", name: "Plano interactivo de lotes o unidades con estado", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_PLANO_INTERACTIVO}}", is_placeholder: true, requires_verification: true, verification_type: "interactive_map", verification_note: "Requiere verificar masterplan vectorial/SVG legible y nomenclatura de lotes antes de confirmar precio y plazo.", effort_hours: { total_hours: 10, critical_skill_hours: 4 } },
+        { id: "panel-disponibilidad-unidades", name: "Panel de disponibilidad y precios/financiación por unidad", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_PANEL_UNIDADES}}", is_placeholder: true, requires_verification: false, effort_hours: { total_hours: 6, critical_skill_hours: 2 } },
+        { id: "panel-estados-precios", name: "Panel liviano de estados (disponible/reservado/vendido), precios y financiación", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_PANEL_ESTADOS_PRECIOS}}", is_placeholder: true, requires_verification: false, effort_hours: { total_hours: 4, critical_skill_hours: 1 } },
+        { id: "simulador-financiacion", name: "Simulador interactivo de anticipo, cuotas y permuta por unidad", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_SIMULADOR_FINANCIACION}}", is_placeholder: true, requires_verification: false, effort_hours: { total_hours: 4, critical_skill_hours: 1 } },
+        { id: "integracion-crm-emprendimiento", name: "Integración verificada de consultas con CRM del emprendimiento", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_INTEGRACION_CRM_EMPRENDIMIENTO}}", is_placeholder: true, requires_verification: true, verification_type: "integration", verification_note: "Requiere confirmar acceso API y formato de webhook/campos del CRM antes de cotizar.", effort_hours: { total_hours: 8, critical_skill_hours: 3 } },
+      ],
+      recurring_costs: {
+        client_owned_infra: { description: "Dominio propio y cuenta de Cloudflare Pages a nombre del cliente (pago directo a proveedores)", agency_fee_placeholder: 0 },
+        optional_maintenance: { status: "offline_template", name: "Abono mensual acotado de actualización de etapas y monitoreo", monthly_price_placeholder: 0, monthly_price_usd_placeholder: 0, price_ref: "{{ABONO_MENSUAL_EMPRENDIMIENTO}}", is_placeholder: true, excluded: "Excluye desarrollo de nuevos módulos o emprendimientos adicionales." },
+      },
+    },
+    {
+      id: "web-alojamiento",
+      segment: "adjacent",
+      name: "Web para complejo o alojamiento turístico con consulta directa",
+      buyer_profile: "Complejo de cabañas, departamentos o alojamientos temporarios con reserva directa",
+      status: "offline_template",
+      version: "0.0.0-template",
+      valid_until: "2099-12-31",
+      approver: "{{APPROVER}}",
+      is_placeholder_pricing: true,
+      base_price_placeholder: 0,
+      base_price_usd_placeholder: 0,
+      base_price_ref: "{{TARIFA_BASE_WEB_ALOJAMIENTO}}",
+      required_fields: ["unit_count", "loading_mode", "source_material", "integration_type"],
+      limits: {
+        quantity_field: "unit_count",
+        min_quantity: 1,
+        max_quantity: 40,
+        quantity_description: "Hasta 40 unidades o habitaciones en el complejo",
+        allowed_loading_modes: ["manual_initial", "self_managed_panel", "crm_sync"],
+        included_loading_mode: "manual_initial",
+        allowed_source_materials: ["client_ready", "spreadsheet_and_photos", "needs_cleanup"],
+        verified_integration_types: ["none", "ical_sync"],
+        revisions_included: 2,
+        min_lead_time_days: 7,
+        delivery_estimate_hours: { total_hours: 12, critical_skill_hours: 3, is_placeholder: true },
+      },
+      quantity_tiers: [
+        { min: 1, max: 10, surcharge_placeholder: 0, surcharge_usd_placeholder: 0, surcharge_ref: "{{RECARGO_TRAMO_1_10_ALOJAMIENTO}}" },
+        { min: 11, max: 40, surcharge_placeholder: 0, surcharge_usd_placeholder: 0, surcharge_ref: "{{RECARGO_TRAMO_11_40_ALOJAMIENTO}}" },
+      ],
+      compatible_addons: [
+        { id: "panel-alojamiento", name: "Panel autoadministrable de unidades, fotos y tarifas", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_PANEL_ALOJAMIENTO}}", is_placeholder: true, requires_verification: false, effort_hours: { total_hours: 5, critical_skill_hours: 2 } },
+        { id: "sync-ical-ota", name: "Sincronización de fechas ocupadas por iCal (Airbnb / Booking)", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_SYNC_ICAL_OTA}}", is_placeholder: true, requires_verification: true, verification_type: "integration", verification_note: "Verificar enlaces iCal activos de Airbnb/Booking y aclarar que la sincronización no es instantánea.", effort_hours: { total_hours: 4, critical_skill_hours: 2 } },
+      ],
+      recurring_costs: {
+        client_owned_infra: { description: "Dominio propio y cuenta de Cloudflare Pages a nombre del cliente (pago directo a proveedores)", agency_fee_placeholder: 0 },
+        optional_maintenance: { status: "offline_template", name: "Abono mensual acotado de soporte y actualización de temporadas", monthly_price_placeholder: 0, monthly_price_usd_placeholder: 0, price_ref: "{{ABONO_MENSUAL_ALOJAMIENTO}}", is_placeholder: true, excluded: "Excluye motor de cobros online o rediseños completos." },
+      },
+    },
+  ],
+};
+
+const QUOTE_QUICK_QTY = {
+  "web-inmobiliaria": [10, 25, 40, 60],
+  "web-emprendimiento": [20, 50, 80, 150, 300],
+  "web-alojamiento": [4, 10, 20, 40],
+};
+
+const QUOTE_INTEGRATION_LABELS = {
+  none: "Sin integración",
+  tokko_api: "Tokko Broker API",
+  ical_sync: "Sincronización iCal (Airbnb / Booking)",
+};
+
+const QUOTE_ACCENT_MAP = {
+  "á": "a", "é": "e", "í": "i", "ó": "o", "ú": "u",
+  "Á": "A", "É": "E", "Í": "I", "Ó": "O", "Ú": "U",
+};
+
+function loadQuotePrefs() {
+  try {
+    const raw = localStorage.getItem(QUOTE_PREFS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") return parsed;
+    }
+  } catch {}
+  return {};
+}
+
+function saveQuotePrefs(prefs) {
+  try {
+    localStorage.setItem(QUOTE_PREFS_KEY, JSON.stringify(prefs));
+  } catch {}
+}
+
+const initialQuotePrefs = loadQuotePrefs();
+const quoteState = {
+  catalog: DEFAULT_QUOTE_CATALOG,
+  catalogSource: "offline",
+  offerId: "web-inmobiliaria",
+  opportunityId: "",
+  displayCurrency: initialQuotePrefs.displayCurrency === "USD" || initialQuotePrefs.displayCurrency === "ARS"
+    ? initialQuotePrefs.displayCurrency
+    : "USD",
+  mepRate: Number(initialQuotePrefs.mepRate) > 0
+    ? Number(initialQuotePrefs.mepRate)
+    : (DEFAULT_QUOTE_CATALOG.default_mep_rate_placeholder || 1675),
+  showMepInMessage: initialQuotePrefs.showMepInMessage !== false,
+  messageChannel: initialQuotePrefs.messageChannel === "email_formal" ? "email_formal" : "whatsapp_felipe",
+  selectedAddons: new Set(),
+  verifiedAddons: new Set(),
+  optBExtraAddons: new Set(),
+  optBRemoveAddons: new Set(),
+  messageDirty: false,
+  lastEvaluation: null,
+  lastRequest: null,
+  lastMessageOutput: null,
+  logs: [],
+  historyFilter: "all",
+  catalogLoadedOnce: false,
+};
+
+function persistQuotePrefs() {
+  saveQuotePrefs({
+    displayCurrency: quoteState.displayCurrency,
+    mepRate: quoteState.mepRate,
+    showMepInMessage: quoteState.showMepInMessage,
+    messageChannel: quoteState.messageChannel,
+  });
+}
+
+/* ── Motor de cálculo local (equivalente a pricing.ts) ── */
+function qRoundCurrency(value) {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function qToUtcDateOnly(input) {
+  if (input instanceof Date) return input.toISOString().slice(0, 10);
+  const trimmed = String(input || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  if (!trimmed) return new Date().toISOString().slice(0, 10);
+  const parsed = new Date(trimmed);
+  return Number.isNaN(parsed.getTime()) ? new Date().toISOString().slice(0, 10) : parsed.toISOString().slice(0, 10);
+}
+
+function qResolveDisplayCurrency(request, catalog) {
+  if (request.displayCurrency === "USD") return "USD";
+  if (request.displayCurrency === "ARS") return "ARS";
+  return catalog.currency === "USD" ? "USD" : "ARS";
+}
+
+function qGetOfferBasePrice(offer, currency, mepRate) {
+  if (currency === "USD" && typeof offer.base_price_usd_placeholder === "number") return offer.base_price_usd_placeholder;
+  if (currency === "ARS" && typeof mepRate === "number" && Number.isFinite(mepRate) && mepRate > 0 && typeof offer.base_price_usd_placeholder === "number") {
+    return qRoundCurrency(offer.base_price_usd_placeholder * mepRate);
+  }
+  return offer.base_price_placeholder;
+}
+
+function qGetTierSurcharge(tier, currency, mepRate) {
+  if (currency === "USD" && typeof tier.surcharge_usd_placeholder === "number") return tier.surcharge_usd_placeholder;
+  if (currency === "ARS" && typeof mepRate === "number" && Number.isFinite(mepRate) && mepRate > 0 && typeof tier.surcharge_usd_placeholder === "number") {
+    return qRoundCurrency(tier.surcharge_usd_placeholder * mepRate);
+  }
+  return tier.surcharge_placeholder;
+}
+
+function qGetAddonPrice(addon, currency, mepRate) {
+  if (currency === "USD" && typeof addon.price_usd_placeholder === "number") return addon.price_usd_placeholder;
+  if (currency === "ARS" && typeof mepRate === "number" && Number.isFinite(mepRate) && mepRate > 0 && typeof addon.price_usd_placeholder === "number") {
+    return qRoundCurrency(addon.price_usd_placeholder * mepRate);
+  }
+  return addon.price_placeholder;
+}
+
+function qGetMaintenancePrice(offer, currency, mepRate) {
+  const maint = offer.recurring_costs.optional_maintenance;
+  if (currency === "USD" && typeof maint.monthly_price_usd_placeholder === "number") return maint.monthly_price_usd_placeholder;
+  if (currency === "ARS" && typeof mepRate === "number" && Number.isFinite(mepRate) && mepRate > 0 && typeof maint.monthly_price_usd_placeholder === "number") {
+    return qRoundCurrency(maint.monthly_price_usd_placeholder * mepRate);
+  }
+  return maint.monthly_price_placeholder;
+}
+
+function qCollectMissingFields(offer, request) {
+  const fieldLookup = {
+    property_count: request.propertyCount,
+    unit_count: request.unitCount,
+    loading_mode: request.loadingMode,
+    source_material: request.sourceMaterial,
+    has_interactive_map: request.mapMode !== undefined ? request.mapMode !== "none" : request.hasInteractiveMap,
+    integration_type: request.integrationType,
+  };
+  const missing = [];
+  for (const field of offer.required_fields || []) {
+    const value = fieldLookup[field];
+    if (value === undefined || value === null || value === "") missing.push(field);
+    else if (typeof value === "number" && !Number.isFinite(value)) missing.push(field);
+  }
+  return missing;
+}
+
+function qResolveImpliedAddons(offer, request, removeAddons = []) {
+  const addons = new Set(request.requestedAddons || []);
+  const hasMap = request.hasInteractiveMap === true || request.mapMode === "2d_interactive";
+
+  if (offer.id === "web-inmobiliaria") {
+    if (request.loadingMode === "self_managed_panel") addons.add("panel-autoadministrable");
+    if (request.hasMigration === true) addons.add("migracion-cartera-inicial");
+    if (request.integrationType === "tokko_api") addons.add("integracion-tokko");
+  }
+  if (offer.id === "web-emprendimiento") {
+    if (hasMap) addons.add("plano-interactivo");
+    if (request.loadingMode === "self_managed_panel" && !addons.has("panel-estados-precios")) {
+      addons.add("panel-disponibilidad-unidades");
+    }
+    if (request.integrationType === "tokko_api") addons.add("integracion-crm-emprendimiento");
+  }
+  if (offer.id === "web-alojamiento") {
+    if (request.loadingMode === "self_managed_panel") addons.add("panel-alojamiento");
+    if (request.integrationType === "ical_sync") addons.add("sync-ical-ota");
+  }
+
+  for (const id of removeAddons) addons.delete(id);
+  return Array.from(addons);
+}
+
+function qIsAddonVerified(addon, request) {
+  if (!addon.requires_verification) return true;
+  if (Array.isArray(request.verifiedAddons) && request.verifiedAddons.includes(addon.id)) return true;
+  if (addon.verification_type === "integration") return request.integrationVerified === true;
+  if (addon.verification_type === "interactive_map") return request.interactiveMapVerified === true;
+  return false;
+}
+
+function qBuildHumanAlerts(escalations, request) {
+  const alerts = [];
+  const seen = new Set();
+  const titleByCode = {
+    UNKNOWN_OFFER: "Oferta no reconocida",
+    EXPIRED_PRICE_SOURCE: "Tarifario vencido",
+    OUT_OF_CATALOG_SCOPE: "Alcance fuera de ficha estándar",
+    UNVERIFIED_INTEGRATION: "Integración sin verificar",
+    UNVERIFIED_ADDON_PREREQUISITE: "Material o plano a validar",
+    UNAUTHORIZED_DISCOUNT: "Descuento requiere aprobación",
+    INVALID_DISCOUNT: "Descuento inválido",
+    EXCEPTIONAL_DEADLINE: "Plazo menor al estándar",
+    MANUAL_ADJUSTMENT: "Ajuste manual aplicado",
+  };
+  for (const escItem of escalations) {
+    const key = `${escItem.code}:${escItem.field || ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    alerts.push({
+      level: escItem.code === "MANUAL_ADJUSTMENT" ? "warn" : "block",
+      code: escItem.code,
+      title: titleByCode[escItem.code] || "Requiere validación",
+      detail: escItem.message,
+    });
+  }
+  if (request.deliveryFormat === "embed_existing_site") {
+    alerts.push({
+      level: "warn",
+      code: "EMBED_EXISTING_SITE",
+      title: "Integración en web actual",
+      detail: "Confirmar acceso técnico y compatibilidad del sitio actual antes de prometer fecha de publicación.",
+    });
+  }
+  return alerts;
+}
+
+function qBuildPrePromiseChecklist(offer, request) {
+  const items = [];
+  const pushUnique = (item) => { if (!items.includes(item)) items.push(item); };
+
+  if (offer.id === "web-inmobiliaria") {
+    pushUnique("Confirmar dominio propio y acceso al registrador (NIC.ar o internacional).");
+    if (request.loadingMode === "manual_initial") {
+      pushUnique("Definir quién y cómo envía las fotos/datos iniciales para evitar cuellos de botella.");
+    } else if (request.loadingMode === "self_managed_panel") {
+      pushUnique("Confirmar quién del equipo va a cargar y actualizar propiedades en el panel.");
+    }
+    if (request.sourceMaterial === "needs_cleanup") {
+      pushUnique("Revisar muestra del material crudo (Instagram/portales) para estimar limpieza.");
+    }
+    if (request.integrationType === "tokko_api") {
+      pushUnique("Pedir plan activo de Tokko, API key y validar endpoints disponibles.");
+    }
+    if ((request.requestedAddons || []).includes("creador-redes-qr")) {
+      pushUnique("Pedir logo en buena resolución y confirmar formato de placas (feed 4:5 / historias 9:16).");
+    }
+  } else if (offer.id === "web-emprendimiento") {
+    const hasMap = request.hasInteractiveMap === true || request.mapMode === "2d_interactive" || request.mapMode === "3d_rotatable";
+    if (hasMap) {
+      if (request.masterplanQuality === "image_needs_redraw") {
+        pushUnique("Pedir PDF vectorial / CAD (.dwg o .dxf) o cotizar tiempo de redibujo del plano.");
+      } else {
+        pushUnique("Verificar archivo del masterplan/plantas y nomenclatura exacta de lotes o unidades.");
+      }
+    }
+    if (request.mapMode === "3d_rotatable") {
+      pushUnique("Validar si el cliente tiene modelo 3D separado por pisos o si solo precisa selector sobre render.");
+    }
+    pushUnique("Confirmar planilla de disponibilidad actual y si se publican precios o van por consulta.");
+    if (
+      request.loadingMode === "self_managed_panel" ||
+      (request.requestedAddons || []).includes("panel-estados-precios") ||
+      (request.requestedAddons || []).includes("panel-disponibilidad-unidades")
+    ) {
+      pushUnique("Confirmar quién actualiza estados (disponible/reservado/vendido) y precios en el panel.");
+    }
+    if ((request.requestedAddons || []).includes("simulador-financiacion")) {
+      pushUnique("Pedir porcentajes de anticipo, cantidad de cuotas, moneda y si aceptan permuta.");
+    }
+    if (request.projectCount && request.projectCount > 1) {
+      pushUnique("Definir orden de prioridad de los desarrollos, dominios separados o subpáginas y pago por hitos.");
+    }
+  } else if (offer.id === "web-alojamiento") {
+    pushUnique("Confirmar modalidades (cabañas/habitaciones/depto), horarios de check-in/out y fotos reales.");
+    pushUnique("Aclarar que las tarifas iniciales no se inventan y la consulta llega identificada a WhatsApp.");
+    if (request.integrationType === "ical_sync" || (request.requestedAddons || []).includes("sync-ical-ota")) {
+      pushUnique("Pedir enlaces iCal de Airbnb/Booking y aclarar que la sincronización tiene latencia externa.");
+    }
+  }
+  if (request.deliveryFormat === "embed_existing_site") {
+    pushUnique("Revisar tecnología y accesos de la web actual para confirmar que admite incrustar el módulo.");
+  }
+  return items;
+}
+
+function qBuildQuoteBreakdown({ offer, catalog, request, matchedTier, validQuantity, addonsList, discountPercent, manualAdjustmentAmount }) {
+  const displayCurrency = qResolveDisplayCurrency(request, catalog);
+  const mepRate = request.mepRate !== undefined && Number.isFinite(request.mepRate) && request.mepRate > 0 ? request.mepRate : undefined;
+  const addonItems = addonsList.map((addon) => ({
+    id: addon.id,
+    name: addon.name,
+    amount: qGetAddonPrice(addon, displayCurrency, mepRate),
+    isPlaceholder: addon.is_placeholder,
+  }));
+
+  const baseAmount = qGetOfferBasePrice(offer, displayCurrency, mepRate);
+  const tierSurcharge = qGetTierSurcharge(matchedTier, displayCurrency, mepRate);
+  const addonsTotal = addonItems.reduce((sum, item) => sum + item.amount, 0);
+  const subtotal = qRoundCurrency(baseAmount + tierSurcharge + addonsTotal);
+  const safeDiscount = Number.isFinite(discountPercent) ? Math.min(100, Math.max(0, discountPercent)) : 0;
+  const discountAmount = qRoundCurrency(subtotal * (safeDiscount / 100));
+  const safeManualAdj = Number.isFinite(manualAdjustmentAmount) ? manualAdjustmentAmount : 0;
+  const netBeforeTax = qRoundCurrency(Math.max(0, subtotal - discountAmount + safeManualAdj));
+  const taxAmount = catalog.taxes.included ? 0 : qRoundCurrency(netBeforeTax * (catalog.taxes.rate_percent / 100));
+  const totalAmount = qRoundCurrency(netBeforeTax + taxAmount);
+  const depositAmount = qRoundCurrency(totalAmount * (catalog.payment_terms.deposit_percent / 100));
+  const balanceAmount = qRoundCurrency(totalAmount - depositAmount);
+  const optionalMonthlyMaintenance = request.includeOptionalMaintenance ? qGetMaintenancePrice(offer, displayCurrency, mepRate) : null;
+
+  let converted = null;
+  if (request.mepRate !== undefined && Number.isFinite(request.mepRate) && request.mepRate > 0) {
+    const rate = request.mepRate;
+    if (displayCurrency === "USD") {
+      const convTotal = qRoundCurrency(totalAmount * rate);
+      const convDeposit = qRoundCurrency(convTotal * (catalog.payment_terms.deposit_percent / 100));
+      converted = {
+        currency: "ARS",
+        rate,
+        totalAmount: convTotal,
+        depositAmount: convDeposit,
+        balanceAmount: qRoundCurrency(convTotal - convDeposit),
+        optionalMonthlyMaintenance: optionalMonthlyMaintenance !== null ? qRoundCurrency(optionalMonthlyMaintenance * rate) : null,
+      };
+    } else {
+      const convTotal = qRoundCurrency(totalAmount / rate);
+      const convDeposit = qRoundCurrency(convTotal * (catalog.payment_terms.deposit_percent / 100));
+      converted = {
+        currency: "USD",
+        rate,
+        totalAmount: convTotal,
+        depositAmount: convDeposit,
+        balanceAmount: qRoundCurrency(convTotal - convDeposit),
+        optionalMonthlyMaintenance: optionalMonthlyMaintenance !== null ? qRoundCurrency(optionalMonthlyMaintenance / rate) : null,
+      };
+    }
+  }
+
+  const totalHours = offer.limits.delivery_estimate_hours.total_hours + addonsList.reduce((s, a) => s + a.effort_hours.total_hours, 0);
+  const criticalSkillHours = offer.limits.delivery_estimate_hours.critical_skill_hours + addonsList.reduce((s, a) => s + a.effort_hours.critical_skill_hours, 0);
+
+  const breakdown = {
+    offerId: offer.id,
+    offerName: offer.name,
+    currency: displayCurrency,
+    isPlaceholderPricing: offer.is_placeholder_pricing,
+    baseAmount,
+    tierSurcharge,
+    addons: addonItems,
+    subtotal,
+    discountPercent: safeDiscount,
+    discountAmount,
+    netBeforeTax,
+    taxAmount,
+    totalAmount,
+    depositAmount,
+    balanceAmount,
+    optionalMonthlyMaintenance,
+    converted,
+    estimatedEffort: { totalHours, criticalSkillHours },
+    limitsSnapshot: {
+      quantity: validQuantity,
+      maxQuantity: offer.limits.max_quantity,
+      revisionsIncluded: offer.limits.revisions_included,
+      loadingMode: request.loadingMode || "",
+      sourceMaterial: request.sourceMaterial || "",
+      integrationType: request.integrationType || "none",
+    },
+  };
+  if (safeManualAdj !== 0) breakdown.manualAdjustmentAmount = qRoundCurrency(safeManualAdj);
+  return breakdown;
+}
+
+function evaluateCoreLocal(request, catalog, removeAddons = []) {
+  const asOfDateOnly = qToUtcDateOnly(request.asOfDate || new Date());
+  const offer = (catalog.offers || []).find((item) => item.id === request.offerId);
+  if (!offer) {
+    const escalations = [{ code: "UNKNOWN_OFFER", field: "offerId", message: `La oferta '${request.offerId}' no existe en el catálogo vigente.` }];
+    return {
+      status: "escalate",
+      ruleVersion: catalog.version,
+      catalogStatus: catalog.status,
+      approvedForPublicRelease: catalog.approved === true,
+      validUntil: catalog.valid_until,
+      approver: catalog.approver,
+      disclaimer: catalog.pricing_disclaimer,
+      missing_fields: [],
+      requires_human_review: true,
+      escalation_reasons: escalations,
+      quote: null,
+      referenceEstimate: null,
+      humanAlerts: qBuildHumanAlerts(escalations, request),
+      prePromiseChecklist: [],
+    };
+  }
+
+  const effectiveValidUntil = catalog.valid_until <= offer.valid_until ? catalog.valid_until : offer.valid_until;
+  const escalations = [];
+
+  if (asOfDateOnly > effectiveValidUntil) {
+    escalations.push({
+      code: "EXPIRED_PRICE_SOURCE",
+      field: "valid_until",
+      message: `La ficha de precios venció el ${effectiveValidUntil} (consulta al ${asOfDateOnly}). Requiere validación humana.`,
+    });
+  }
+
+  const missingFields = qCollectMissingFields(offer, request);
+
+  if (request.customScopeRequested === true) {
+    escalations.push({
+      code: "OUT_OF_CATALOG_SCOPE",
+      field: "customScopeRequested",
+      message: request.customScopeNotes
+        ? `Alcance fuera de catálogo solicitado: ${request.customScopeNotes}`
+        : "Se solicitó alcance a medida fuera de los límites de la ficha.",
+    });
+  }
+  if (request.mapMode === "3d_rotatable") {
+    escalations.push({
+      code: "OUT_OF_CATALOG_SCOPE",
+      field: "mapMode",
+      message: "El modelo 3D giratorio requiere evaluar archivo fuente, separación de pisos y horas a medida antes de cotizar.",
+    });
+  }
+  const hasInteractiveMap = request.hasInteractiveMap === true || request.mapMode === "2d_interactive";
+  if (offer.id === "web-emprendimiento" && hasInteractiveMap && request.masterplanQuality === "image_needs_redraw") {
+    escalations.push({
+      code: "UNVERIFIED_ADDON_PREREQUISITE",
+      field: "masterplanQuality",
+      message: "El plano llega como imagen/PDF sin vector editable: requiere estimar redibujo de polígonos antes de confirmar precio y plazo.",
+    });
+  }
+  if (request.projectCount !== undefined && Number.isFinite(request.projectCount) && request.projectCount > 1) {
+    escalations.push({
+      code: "OUT_OF_CATALOG_SCOPE",
+      field: "projectCount",
+      message: `Paquete multi-proyecto (${request.projectCount} desarrollos): revisar descuento por volumen y entregas por hitos con el equipo.`,
+    });
+  }
+
+  const discountPercent = request.requestedDiscountPercent ?? 0;
+  if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) {
+    escalations.push({ code: "INVALID_DISCOUNT", field: "requestedDiscountPercent", message: "El porcentaje de descuento solicitado es inválido." });
+  } else if (discountPercent > catalog.discount_policy.max_authorized_discount_percent) {
+    escalations.push({
+      code: "UNAUTHORIZED_DISCOUNT",
+      field: "requestedDiscountPercent",
+      message: `Descuento solicitado (${discountPercent}%) excede el máximo autorizado (${catalog.discount_policy.max_authorized_discount_percent}%). Requiere aprobación humana.`,
+    });
+  }
+
+  const manualAdj = request.manualAdjustmentAmount ?? 0;
+  if (Number.isFinite(manualAdj) && manualAdj !== 0) {
+    const reasonText = (request.manualAdjustmentReason || "").trim();
+    escalations.push({
+      code: "MANUAL_ADJUSTMENT",
+      field: "manualAdjustmentAmount",
+      message: reasonText
+        ? `Ajuste manual (${manualAdj > 0 ? `+${manualAdj}` : manualAdj}): ${reasonText}`
+        : `Ajuste manual puntual (${manualAdj > 0 ? `+${manualAdj}` : manualAdj}) pendiente de confirmación.`,
+    });
+  }
+
+  if (request.requestedRevisions !== undefined && request.requestedRevisions > offer.limits.revisions_included) {
+    escalations.push({
+      code: "OUT_OF_CATALOG_SCOPE",
+      field: "requestedRevisions",
+      message: `Las revisiones solicitadas (${request.requestedRevisions}) exceden el límite incluido (${offer.limits.revisions_included}).`,
+    });
+  }
+  if (request.requestedDeadlineDays !== undefined && request.requestedDeadlineDays < offer.limits.min_lead_time_days) {
+    escalations.push({
+      code: "EXCEPTIONAL_DEADLINE",
+      field: "requestedDeadlineDays",
+      message: `El plazo solicitado (${request.requestedDeadlineDays} días) es menor al mínimo estándar (${offer.limits.min_lead_time_days} días).`,
+    });
+  }
+
+  const quantity = offer.limits.quantity_field === "property_count" ? request.propertyCount : request.unitCount;
+  if (quantity !== undefined && Number.isFinite(quantity)) {
+    if (quantity < offer.limits.min_quantity || quantity > offer.limits.max_quantity) {
+      escalations.push({
+        code: "OUT_OF_CATALOG_SCOPE",
+        field: offer.limits.quantity_field,
+        message: `Cantidad (${quantity}) fuera del rango permitido (${offer.limits.min_quantity}-${offer.limits.max_quantity}).`,
+      });
+    }
+  }
+
+  if (request.loadingMode !== undefined && request.loadingMode !== "" && !offer.limits.allowed_loading_modes.includes(request.loadingMode)) {
+    escalations.push({ code: "OUT_OF_CATALOG_SCOPE", field: "loadingMode", message: `Modalidad de carga '${request.loadingMode}' no contemplada en la ficha.` });
+  }
+  if (request.sourceMaterial !== undefined && request.sourceMaterial !== "" && !offer.limits.allowed_source_materials.includes(request.sourceMaterial)) {
+    escalations.push({ code: "OUT_OF_CATALOG_SCOPE", field: "sourceMaterial", message: `Material de origen '${request.sourceMaterial}' requiere evaluación humana previa.` });
+  }
+
+  if (request.integrationType !== undefined && request.integrationType !== "" && request.integrationType !== "none") {
+    if (!offer.limits.verified_integration_types.includes(request.integrationType)) {
+      escalations.push({ code: "OUT_OF_CATALOG_SCOPE", field: "integrationType", message: `Integración '${request.integrationType}' fuera de catálogo aprobado.` });
+    } else if (request.integrationVerified !== true) {
+      escalations.push({
+        code: "UNVERIFIED_INTEGRATION",
+        field: "integrationVerified",
+        message: `La integración '${request.integrationType}' requiere verificación previa de API, credenciales y documentación del cliente.`,
+      });
+    }
+  } else if (request.loadingMode === "crm_sync") {
+    escalations.push({
+      code: "UNVERIFIED_INTEGRATION",
+      field: "integrationType",
+      message: "Se indicó carga por sincronización CRM sin especificar ni verificar integración compatible.",
+    });
+  }
+
+  const resolvedAddonIds = qResolveImpliedAddons(offer, request, removeAddons);
+  const resolvedAddons = [];
+  const allKnownAddons = [];
+  for (const addonId of resolvedAddonIds) {
+    const addon = offer.compatible_addons.find((item) => item.id === addonId);
+    if (!addon) {
+      escalations.push({
+        code: "OUT_OF_CATALOG_SCOPE",
+        field: "requestedAddons",
+        message: `El adicional '${addonId}' no es compatible con '${offer.id}' o no está en catálogo.`,
+      });
+      continue;
+    }
+    allKnownAddons.push(addon);
+    if (!qIsAddonVerified(addon, request)) {
+      escalations.push({
+        code: addon.verification_type === "integration" ? "UNVERIFIED_INTEGRATION" : "UNVERIFIED_ADDON_PREREQUISITE",
+        field: addon.id,
+        message: addon.verification_note || `El adicional '${addon.id}' requiere verificación previa antes de cotizar.`,
+      });
+      continue;
+    }
+    resolvedAddons.push(addon);
+  }
+
+  const checklist = qBuildPrePromiseChecklist(offer, request);
+
+  let referenceEstimate = null;
+  if (quantity !== undefined && Number.isFinite(quantity)) {
+    const matchedTier =
+      offer.quantity_tiers.find((tier) => quantity >= tier.min && quantity <= tier.max) ||
+      offer.quantity_tiers[offer.quantity_tiers.length - 1];
+    if (matchedTier) {
+      referenceEstimate = qBuildQuoteBreakdown({
+        offer,
+        catalog,
+        request,
+        matchedTier,
+        validQuantity: quantity,
+        addonsList: allKnownAddons,
+        discountPercent,
+        manualAdjustmentAmount: manualAdj,
+      });
+    }
+  }
+
+  if (escalations.length > 0) {
+    return {
+      status: "escalate",
+      ruleVersion: offer.version,
+      catalogStatus: catalog.status,
+      approvedForPublicRelease: catalog.approved === true,
+      validUntil: effectiveValidUntil,
+      approver: offer.approver,
+      disclaimer: catalog.pricing_disclaimer,
+      missing_fields: missingFields,
+      requires_human_review: true,
+      escalation_reasons: escalations,
+      quote: null,
+      referenceEstimate,
+      humanAlerts: qBuildHumanAlerts(escalations, request),
+      prePromiseChecklist: checklist,
+    };
+  }
+
+  if (missingFields.length > 0) {
+    return {
+      status: "needs_info",
+      ruleVersion: offer.version,
+      catalogStatus: catalog.status,
+      approvedForPublicRelease: catalog.approved === true,
+      validUntil: effectiveValidUntil,
+      approver: offer.approver,
+      disclaimer: catalog.pricing_disclaimer,
+      missing_fields: missingFields,
+      requires_human_review: false,
+      escalation_reasons: [],
+      quote: null,
+      referenceEstimate,
+      humanAlerts: qBuildHumanAlerts([], request),
+      prePromiseChecklist: checklist,
+    };
+  }
+
+  const validQuantity = quantity;
+  const matchedTier = offer.quantity_tiers.find((tier) => validQuantity >= tier.min && validQuantity <= tier.max);
+  if (!matchedTier) {
+    const tierEsc = [{
+      code: "OUT_OF_CATALOG_SCOPE",
+      field: offer.limits.quantity_field,
+      message: `No existe tramo tarifario configurado para cantidad ${validQuantity}.`,
+    }];
+    return {
+      status: "escalate",
+      ruleVersion: offer.version,
+      catalogStatus: catalog.status,
+      approvedForPublicRelease: catalog.approved === true,
+      validUntil: effectiveValidUntil,
+      approver: offer.approver,
+      disclaimer: catalog.pricing_disclaimer,
+      missing_fields: [],
+      requires_human_review: true,
+      escalation_reasons: tierEsc,
+      quote: null,
+      referenceEstimate,
+      humanAlerts: qBuildHumanAlerts(tierEsc, request),
+      prePromiseChecklist: checklist,
+    };
+  }
+
+  const quote = qBuildQuoteBreakdown({
+    offer,
+    catalog,
+    request,
+    matchedTier,
+    validQuantity,
+    addonsList: resolvedAddons,
+    discountPercent,
+    manualAdjustmentAmount: manualAdj,
+  });
+
+  return {
+    status: "quoted",
+    ruleVersion: offer.version,
+    catalogStatus: catalog.status,
+    approvedForPublicRelease: catalog.approved === true,
+    validUntil: effectiveValidUntil,
+    approver: offer.approver,
+    disclaimer: catalog.pricing_disclaimer,
+    missing_fields: [],
+    requires_human_review: false,
+    escalation_reasons: [],
+    quote,
+    referenceEstimate: quote,
+    humanAlerts: qBuildHumanAlerts([], request),
+    prePromiseChecklist: checklist,
+  };
+}
+
+function evaluateQuoteLocal(request, catalog = quoteState.catalog) {
+  const mainResult = evaluateCoreLocal(request, catalog);
+  let comparisonOptionB = null;
+
+  if (request.optionB) {
+    const optB = request.optionB;
+    const { optionB: _ignored, ...baseReq } = request;
+    const removeSet = new Set(optB.removeAddons || []);
+    const baseAddons = (baseReq.requestedAddons || []).filter((id) => !removeSet.has(id));
+    const mergedAddons = Array.from(new Set([...baseAddons, ...(optB.extraAddons || [])]));
+    const reqB = {
+      ...baseReq,
+      requestedAddons: mergedAddons,
+      loadingMode: optB.loadingMode ?? baseReq.loadingMode,
+      hasInteractiveMap: optB.hasInteractiveMap ?? baseReq.hasInteractiveMap,
+      interactiveMapVerified: optB.interactiveMapVerified ?? baseReq.interactiveMapVerified,
+      mapMode: optB.mapMode ?? baseReq.mapMode,
+      includeOptionalMaintenance: optB.includeOptionalMaintenance ?? baseReq.includeOptionalMaintenance,
+      manualAdjustmentAmount: optB.manualAdjustmentAmount ?? baseReq.manualAdjustmentAmount,
+    };
+
+    const evalB = evaluateCoreLocal(reqB, catalog, optB.removeAddons || []);
+    const refA = mainResult.referenceEstimate;
+    const refB = evalB.referenceEstimate;
+    comparisonOptionB = {
+      label: (optB.label || "").trim() || "Opción B (+ adicionales)",
+      evaluation: evalB,
+      deltaAmount: refA && refB ? qRoundCurrency(refB.totalAmount - refA.totalAmount) : null,
+      deltaHours: refA && refB ? refB.estimatedEffort.totalHours - refA.estimatedEffort.totalHours : null,
+    };
+  }
+
+  return { ...mainResult, comparisonOptionB };
+}
+
+/* ── Generador de mensaje (equivalente a quote-message.ts) ── */
+function toFelipeWhatsAppStyle(text) {
+  const withoutAccents = String(text || "").replace(/[áéíóúÁÉÍÓÚ]/g, (ch) => QUOTE_ACCENT_MAP[ch] || ch);
+  const withoutOpeners = withoutAccents.replace(/[¿¡]/g, "");
+  return withoutOpeners
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+$/g, "").replace(/\.+$/g, ""))
+    .join("\n")
+    .trim();
+}
+
+function qFormatNumberEs(value, currency) {
+  const rounded = currency === "ARS" ? Math.round(value) : Math.round(value * 100) / 100;
+  const hasDecimals = currency !== "ARS" && Math.abs(rounded - Math.round(rounded)) > 0.001;
+  return new Intl.NumberFormat("es-AR", {
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+    maximumFractionDigits: hasDecimals ? 2 : 0,
+  }).format(rounded);
+}
+
+function qFormatMoney(amount, currency) {
+  return `${currency} ${qFormatNumberEs(amount, currency)}`;
+}
+
+function qFormatMoneyWithMep(breakdown, field, showMep) {
+  const main = qFormatMoney(breakdown[field], breakdown.currency);
+  if (!showMep || !breakdown.converted) return main;
+  const conv = qFormatMoney(breakdown.converted[field], breakdown.converted.currency);
+  return `${main} (aprox. ${conv} al MEP)`;
+}
+
+function qDescribeOfferBase(request, breakdown) {
+  const qty = breakdown.limitsSnapshot.quantity;
+  if (request.offerId === "web-inmobiliaria") {
+    return `sitio web para la inmobiliaria adaptado a celular, catálogo con filtros, fichas con consulta directa a WhatsApp, pedido de tasación y carga inicial de hasta ${qty} propiedades`;
+  }
+  if (request.offerId === "web-emprendimiento") {
+    if (request.deliveryFormat === "embed_existing_site") {
+      return `módulo interactivo del emprendimiento (${qty} unidades/lotes) integrado a la web actual, con consulta directa identificada por unidad a WhatsApp`;
+    }
+    const kind = request.projectSubtype === "edificio" ? "del edificio" : request.projectSubtype === "loteo" ? "del loteo" : "del emprendimiento";
+    return `página ${kind} adaptada a celular (${qty} unidades/lotes) con consulta directa identificada por unidad a WhatsApp`;
+  }
+  return `sitio web para el alojamiento turístico (${qty} unidades) adaptado a celular, presentación de espacios y consulta directa con fechas a WhatsApp`;
+}
+
+function qDescribeAddons(breakdown) {
+  if (!breakdown.addons || !breakdown.addons.length) return "";
+  const mapLabels = {
+    "panel-autoadministrable": "panel autoadministrable para cargar y editar propiedades",
+    "creador-redes-qr": "creador de placas y carruseles para Instagram con QR",
+    "crm-consultas-agenda": "seguimiento de consultas, agenda de visitas y reportes",
+    "listado-privado-propiedades": "listado privado filtrable para compartir cartera",
+    "migracion-cartera-inicial": "migración y normalización de cartera inicial",
+    "integracion-tokko": "integración verificada con Tokko Broker",
+    "plano-interactivo": "plano interactivo con estado por lote o unidad",
+    "panel-disponibilidad-unidades": "panel completo para administrar unidades, precios y disponibilidad",
+    "panel-estados-precios": "panel liviano para actualizar estados (disponible/reservado/vendido), precios y financiación",
+    "simulador-financiacion": "simulador de anticipo, cuotas y permuta por unidad",
+    "integracion-crm-emprendimiento": "integración verificada de consultas con CRM",
+    "panel-alojamiento": "panel autoadministrable de unidades, fotos y tarifas",
+    "sync-ical-ota": "sincronización de fechas ocupadas por iCal con Airbnb y Booking",
+  };
+  return breakdown.addons.map((a) => mapLabels[a.id] || a.name.toLowerCase()).join(", ");
+}
+
+function qResolveLeadTimeText(request) {
+  if (request.requestedDeadlineDays && request.requestedDeadlineDays > 0) {
+    return `${request.requestedDeadlineDays} días estimados desde seña y material completo`;
+  }
+  if (request.offerId === "web-emprendimiento") return "15 a 21 días estimados desde seña y material completo";
+  if (request.offerId === "web-alojamiento") return "7 a 10 días estimados desde seña y material completo";
+  return "10 a 15 días estimados desde seña y material completo";
+}
+
+function qBuildLayerOneLines(input, refA, refB) {
+  const showMep = input.showMepInMessage !== false;
+  const lines = [];
+  const addonsA = qDescribeAddons(refA);
+  const baseText = qDescribeOfferBase(input.request, refA);
+
+  if (refB) {
+    const addonsB = qDescribeAddons(refB);
+    lines.push(`Opción A (recomendada): ${qFormatMoneyWithMep(refA, "totalAmount", showMep)}. Incluye ${baseText}${addonsA ? `, más ${addonsA}` : ""}.`);
+    lines.push(`Opción B: ${qFormatMoneyWithMep(refB, "totalAmount", showMep)}. Incluye lo anterior${addonsB ? ` con ${addonsB}` : ""}.`);
   } else {
-    $("cotizadorOfflineNotice").innerHTML = "";
+    lines.push(`La implementación: ${qFormatMoneyWithMep(refA, "totalAmount", showMep)}. Incluye ${baseText}${addonsA ? `, más ${addonsA}` : ""}.`);
+  }
+
+  const revisions = refA.limitsSnapshot.revisionsIncluded || 2;
+  const leadTime = qResolveLeadTimeText(input.request);
+  const depositInfo = refB
+    ? `50% para arrancar (${qFormatMoney(refA.depositAmount, refA.currency)} en la A / ${qFormatMoney(refB.depositAmount, refB.currency)} en la B) y 50% al publicar`
+    : `50% para arrancar (${qFormatMoneyWithMep(refA, "depositAmount", showMep)}) y 50% al publicar`;
+
+  lines.push(`Forma de pago y entrega: ${depositInfo}. Plazo: ${leadTime}. Incluye ${revisions} rondas de cambios y 30 días de ajustes después de publicar.`);
+  if ((input.request.courtesyNotes || "").trim()) {
+    lines.push(`Cortesía incluida: ${input.request.courtesyNotes.trim()}.`);
+  }
+  return lines;
+}
+
+function buildQuoteMessageLocal(input) {
+  const refA = input.evaluation.quote || input.evaluation.referenceEstimate;
+  const refB = input.evaluation.comparisonOptionB
+    ? (input.evaluation.comparisonOptionB.evaluation.quote || input.evaluation.comparisonOptionB.evaluation.referenceEstimate || null)
+    : null;
+
+  const targetName = (input.clientName || "").trim();
+  const projectLabel = (input.projectName || "").trim();
+  const greeting = targetName ? `Hola ${targetName}, como andás?` : "Hola, como andás?";
+  const introProject = projectLabel ? `Te paso cómo quedaría la propuesta para ${projectLabel}:` : "Te paso cómo quedaría la propuesta:";
+
+  if (!refA) {
+    const missing = (input.evaluation.missing_fields || []).join(", ");
+    const rawFallback = `${greeting}\n\nPara pasarte el presupuesto cerrado necesito confirmar estos datos${missing ? ` (${missing})` : ""}.`;
+    if (input.channel === "whatsapp_felipe") return { body: toFelipeWhatsAppStyle(rawFallback) };
+    return {
+      subject: projectLabel ? `Propuesta web — ${projectLabel}` : "Propuesta web",
+      body: `${targetName ? `Hola ${targetName},` : "Hola,"}\n\nPara confirmar el presupuesto necesitamos validar los datos pendientes${missing ? ` (${missing})` : ""}.\n\nSaludos.`,
+    };
+  }
+
+  const layer1 = qBuildLayerOneLines(input, refA, refB);
+  const layer2 = [
+    "El dominio: se registra o mantiene a tu nombre (es un costo anual directo del registrador, no lo cobramos nosotros).",
+    "El hosting: lo dejamos configurado en Cloudflare Pages en una cuenta a tu nombre, sin costo mensual de agencia para este alcance.",
+  ];
+  const showMep = input.showMepInMessage !== false;
+  let layer3;
+  if (refA.optionalMonthlyMaintenance !== null) {
+    const maintStr = qFormatMoney(refA.optionalMonthlyMaintenance, refA.currency);
+    const convMaint = showMep && refA.converted && refA.converted.optionalMonthlyMaintenance
+      ? ` (aprox. ${qFormatMoney(refA.converted.optionalMonthlyMaintenance, refA.converted.currency)})`
+      : "";
+    layer3 = `Mantenimiento opcional: ${maintStr}${convMaint}/mes por respaldo, monitoreo y ajustes menores (no es obligatorio para contratar).`;
+  } else {
+    layer3 = "Mantenimiento: sin abono mensual obligatorio. Si más adelante necesitás cambios puntuales o soporte mensual lo vemos aparte.";
+  }
+
+  const validityDays = input.validityDays || 7;
+  if (input.channel === "whatsapp_felipe") {
+    const blocks = [
+      greeting,
+      introProject,
+      ...layer1,
+      ...layer2,
+      layer3,
+      `Vigencia de referencia: ${validityDays} días. Decime cuál opción te cierra mejor y si querés ajustar algo.`,
+    ];
+    return { body: toFelipeWhatsAppStyle(blocks.join("\n\n")) };
+  }
+
+  const formalGreeting = targetName ? `Hola ${targetName},` : "Hola,";
+  const formalIntro = projectLabel
+    ? `Te comparto la propuesta de implementación para ${projectLabel}, con el detalle separado por capas:`
+    : "Te comparto la propuesta de implementación, con el detalle separado por capas:";
+  const formalBody = [
+    formalGreeting,
+    formalIntro,
+    `1. Implementación\n${layer1.join("\n")}`,
+    `2. Dominio y hosting\n${layer2.join("\n")}`,
+    `3. Mantenimiento\n${layer3}`,
+    `La propuesta tiene una vigencia de ${validityDays} días. Quedo a disposición para revisarla en una llamada breve o ajustar el alcance según necesiten.`,
+    "Saludos.",
+  ].join("\n\n");
+
+  return {
+    subject: projectLabel ? `Propuesta web — ${projectLabel}` : "Propuesta web",
+    body: formalBody,
+  };
+}
+
+/* ── UI y estado del Cotizador v2 ── */
+function currentQuoteOffer() {
+  return (quoteState.catalog.offers || []).find((o) => o.id === quoteState.offerId) || (quoteState.catalog.offers || [])[0];
+}
+
+function updateCatalogBadge() {
+  const badge = $("q-catalog-badge");
+  const verEl = $("q-catalog-version");
+  if (verEl) {
+    verEl.textContent = quoteState.catalog.status === "approved_internal_v1"
+      ? `Tarifario interno v${quoteState.catalog.version || "1.0.0"} · hasta ${quoteState.catalog.valid_until || "2027-03-31"}`
+      : `v${quoteState.catalog.version || "0.1.0-draft"}`;
+  }
+  if (!badge) return;
+  if (quoteState.catalogSource === "live") {
+    badge.className = "tp-q-source-pill is-live";
+    badge.textContent = "Catálogo D1 en vivo";
+  } else if (quoteState.catalogSource === "workspace") {
+    badge.className = "tp-q-source-pill is-workspace";
+    badge.textContent = "Catálogo workspace local";
+  } else {
+    badge.className = "tp-q-source-pill is-offline";
+    badge.textContent = "Catálogo offline embebido";
   }
 }
 
-$("panel-quote-form")?.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const offerId = $("q-offer").value;
-  const qtyRaw = $("q-qty").value;
+function populateQuoteProspectSelect() {
+  const sel = $("q-opp-select");
+  if (!sel) return;
+  const prev = quoteState.opportunityId || sel.value || "";
+  sel.innerHTML = '<option value="">-- Sin prospecto vinculado (cotización libre) --</option>';
+  const sorted = sortMineFirst(panelState.opportunities || []);
+  for (const opp of sorted) {
+    const opt = document.createElement("option");
+    opt.value = opp.id;
+    const ownerTag = isMineOpp(opp) ? "Tuyo" : ownerNameOf(ownerOfOpp(opp));
+    const parts = [opp.company_name, opp.rubro, STATUS_LABELS[opp.status] || opp.status, ownerTag].filter(Boolean);
+    opt.textContent = parts.join(" · ");
+    sel.appendChild(opt);
+  }
+  if (prev && [...sel.options].some((o) => o.value === prev)) {
+    sel.value = prev;
+  }
+  renderSelectedOppMeta();
+}
+
+function getSelectedQuoteOpportunity() {
+  if (!quoteState.opportunityId) return null;
+  return (panelState.opportunities || []).find((o) => o.id === quoteState.opportunityId) || null;
+}
+
+function renderSelectedOppMeta() {
+  const box = $("q-opp-meta");
+  const waBtn = $("q-btn-wa");
+  const opp = getSelectedQuoteOpportunity();
+  if (box) {
+    if (!opp) {
+      box.hidden = true;
+      box.innerHTML = "";
+    } else {
+      box.hidden = false;
+      const phoneStr = opp.contact_phone || (opp.phone_normalized ? `+${opp.phone_normalized}` : "Sin teléfono");
+      box.innerHTML = `
+        <span class="chip gris">${esc(opp.rubro || "Sin rubro")}</span>
+        <span class="chip gris">${esc(STATUS_LABELS[opp.status] || opp.status)}</span>
+        <span>Tel: <strong>${esc(phoneStr)}</strong></span>
+        ${opp.contact_name ? `<span>Contacto: <strong>${esc(opp.contact_name)}</strong></span>` : ""}`;
+    }
+  }
+  if (waBtn) {
+    const href = opp ? waHref(opp.contact_phone, opp.phone_normalized) : null;
+    waBtn.disabled = !href;
+    waBtn.title = href ? "Abrir WhatsApp con el mensaje prellenado" : "Seleccioná un prospecto con teléfono válido";
+  }
+}
+
+function inferOfferAndSubtypeForOpp(opp) {
+  const validIds = new Set((quoteState.catalog.offers || []).map((o) => o.id));
+  if (opp.offer_id && validIds.has(opp.offer_id)) {
+    const sub = opp.offer_id === "web-emprendimiento" ? "loteo" : opp.offer_id === "web-alojamiento" ? "complejo" : "cartera";
+    return { offerId: opp.offer_id, subtype: sub };
+  }
+  const haystack = `${opp.rubro || ""} ${opp.company_name || ""} ${opp.notes || ""}`.toLowerCase();
+  if (/(loteo|emprendim|desarroll|promotor|torre|edificio|barrio privado|country)/.test(haystack) && validIds.has("web-emprendimiento")) {
+    const subtype = /(edificio|torre)/.test(haystack) ? "edificio" : "loteo";
+    return { offerId: "web-emprendimiento", subtype };
+  }
+  if (/(aloj|cabañ|caban|hotel|hostel|apart|temporar|turis|posada|vacacional)/.test(haystack) && validIds.has("web-alojamiento")) {
+    return { offerId: "web-alojamiento", subtype: "complejo" };
+  }
+  return { offerId: "web-inmobiliaria", subtype: "cartera" };
+}
+
+function llevarProspectoACotizador(opp) {
+  if (!opp) return;
+  quoteState.opportunityId = opp.id;
+  populateQuoteProspectSelect();
+  if ($("q-opp-select")) $("q-opp-select").value = opp.id;
+  const guess = inferOfferAndSubtypeForOpp(opp);
+  quoteState.offerId = guess.offerId;
+  if ($("q-subtype")) $("q-subtype").value = guess.subtype;
+  if ($("q-client-name")) $("q-client-name").value = opp.contact_name || "";
+  if ($("q-project-name")) $("q-project-name").value = opp.company_name || "";
+  quoteState.selectedAddons.clear();
+  quoteState.verifiedAddons.clear();
+  quoteState.optBExtraAddons.clear();
+  quoteState.optBRemoveAddons.clear();
+  quoteState.messageDirty = false;
+  syncOfferSpecificControls(true);
+  renderSelectedOppMeta();
+  irA("cotizador");
+  avisar(`Prospecto cargado: ${opp.company_name}`);
+}
+
+function renderVerticalSelector() {
+  const box = $("q-verticals");
+  if (!box) return;
+  box.innerHTML = "";
+  const cur = quoteState.displayCurrency;
+  for (const offer of (quoteState.catalog.offers || [])) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `tp-q-vertical${offer.id === quoteState.offerId ? " is-active" : ""}`;
+    const basePrice = qGetOfferBasePrice(offer, cur, quoteState.mepRate);
+    const shortName = offer.id === "web-inmobiliaria"
+      ? "Web Inmobiliaria"
+      : offer.id === "web-emprendimiento"
+        ? "Web Emprendimiento"
+        : "Web Alojamiento";
+    btn.innerHTML = `
+      <div class="tp-q-vertical-top">
+        <span class="tp-q-vtag ${offer.segment === "core" ? "is-core" : ""}">${offer.segment === "core" ? "Core" : "Adyacente"}</span>
+        <span class="tp-q-vprice">${esc(qFormatMoney(basePrice, cur))}</span>
+      </div>
+      <div class="tp-q-vname">${esc(shortName)}</div>
+      <div class="tp-q-vdesc">${esc(offer.buyer_profile)}</div>`;
+    btn.addEventListener("click", () => {
+      if (quoteState.offerId === offer.id) return;
+      quoteState.offerId = offer.id;
+      quoteState.selectedAddons.clear();
+      quoteState.verifiedAddons.clear();
+      quoteState.optBExtraAddons.clear();
+      quoteState.optBRemoveAddons.clear();
+      quoteState.messageDirty = false;
+      syncOfferSpecificControls(true);
+      recalcularCotizador();
+    });
+    box.appendChild(btn);
+  }
+}
+
+function syncOfferSpecificControls(resetDefaults = false) {
+  const offer = currentQuoteOffer();
+  if (!offer) return;
+
+  renderVerticalSelector();
+
+  // Quantity label & default
+  const qtyLabel = $("q-qty-label");
+  const qtyInput = $("q-qty");
+  if (qtyLabel) {
+    qtyLabel.textContent = offer.id === "web-inmobiliaria"
+      ? `Cantidad de propiedades (hasta ${offer.limits.max_quantity})`
+      : offer.id === "web-emprendimiento"
+        ? `Unidades o lotes (hasta ${offer.limits.max_quantity})`
+        : `Unidades o habitaciones (hasta ${offer.limits.max_quantity})`;
+  }
+  if (qtyInput && (resetDefaults || !qtyInput.value)) {
+    const presets = QUOTE_QUICK_QTY[offer.id] || [20];
+    qtyInput.value = String(presets[Math.min(1, presets.length - 1)]);
+  }
+
+  // Subtype suggestion on reset
+  if (resetDefaults && $("q-subtype")) {
+    $("q-subtype").value = offer.id === "web-emprendimiento" ? "loteo" : offer.id === "web-alojamiento" ? "complejo" : "cartera";
+  }
+
+  // Material options visibility
+  const matSel = $("q-material");
+  if (matSel) {
+    const allowedMat = offer.limits.allowed_source_materials || [];
+    for (const opt of matSel.options) {
+      opt.hidden = !allowedMat.includes(opt.value);
+      opt.disabled = !allowedMat.includes(opt.value);
+    }
+    if (!allowedMat.includes(matSel.value)) {
+      matSel.value = allowedMat.includes("spreadsheet_and_photos") ? "spreadsheet_and_photos" : (allowedMat[0] || "client_ready");
+    }
+  }
+
+  // Integration options
+  const intSel = $("q-integration");
+  if (intSel) {
+    const prevInt = intSel.value;
+    const types = offer.limits.verified_integration_types || ["none"];
+    intSel.innerHTML = "";
+    for (const t of types) {
+      const opt = document.createElement("option");
+      opt.value = t;
+      opt.textContent = QUOTE_INTEGRATION_LABELS[t] || t;
+      intSel.appendChild(opt);
+    }
+    intSel.value = types.includes(prevInt) ? prevInt : "none";
+  }
+  if ($("q-int-verified-wrap")) {
+    $("q-int-verified-wrap").hidden = !($("q-integration") && $("q-integration").value !== "none");
+  }
+
+  // Migration vs Emprendimiento fields
+  if ($("q-migration-wrap")) $("q-migration-wrap").hidden = offer.id !== "web-inmobiliaria";
+  if ($("q-emprendimiento-fields")) $("q-emprendimiento-fields").hidden = offer.id !== "web-emprendimiento";
+
+  // Revisions default
+  if (resetDefaults && $("q-revisions")) {
+    $("q-revisions").value = String(offer.limits.revisions_included || 2);
+  }
+
+  // Maintenance price label
+  if ($("q-maintenance-label")) {
+    const mPrice = qGetMaintenancePrice(offer, quoteState.displayCurrency, quoteState.mepRate);
+    $("q-maintenance-label").textContent = `Incluir abono mensual opcional (${qFormatMoney(mPrice, quoteState.displayCurrency)}/mes)`;
+  }
+
+  renderQtyChips();
+  renderAddonCards();
+  renderOptionBAddonCheckboxes();
+}
+
+function renderQtyChips() {
+  const box = $("q-qty-chips");
+  const offer = currentQuoteOffer();
+  if (!box || !offer) return;
+  const presets = QUOTE_QUICK_QTY[offer.id] || [];
+  const currentVal = Number($("q-qty")?.value || 0);
+  box.innerHTML = "";
+  for (const val of presets) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `tp-q-chip${currentVal === val ? " is-active" : ""}`;
+    b.textContent = String(val);
+    b.addEventListener("click", () => {
+      if ($("q-qty")) $("q-qty").value = String(val);
+      renderQtyChips();
+      recalcularCotizador();
+    });
+    box.appendChild(b);
+  }
+}
+
+function buildQuoteRequestFromForm() {
+  const offer = currentQuoteOffer();
+  const offerId = offer ? offer.id : "web-inmobiliaria";
+  const qtyRaw = ($("q-qty")?.value || "").trim();
   const qty = qtyRaw === "" ? undefined : Number(qtyRaw);
-  const payload = {
+  const loadingMode = $("q-loading")?.value || undefined;
+  const sourceMaterial = $("q-material")?.value || undefined;
+  const integrationType = $("q-integration")?.value || "none";
+  const mapMode = offerId === "web-emprendimiento" ? ($("q-map-mode")?.value || "none") : undefined;
+  const hasInteractiveMap = offerId === "web-emprendimiento" ? (mapMode !== "none") : false;
+  const projectCountRaw = Number($("q-project-count")?.value || 1);
+  const manualAdjRaw = Number($("q-manual-adj")?.value || 0);
+  const deadlineRaw = ($("q-deadline")?.value || "").trim();
+  const revisionsRaw = ($("q-revisions")?.value || "").trim();
+  const mepRateVal = Number($("q-mep-rate")?.value || quoteState.mepRate || 1675);
+
+  const req = {
     offerId,
-    opportunityId: $("q-opp-id").value || undefined,
+    opportunityId: quoteState.opportunityId || undefined,
+    asOfDate: $("q-asof")?.value || undefined,
     propertyCount: offerId === "web-inmobiliaria" ? qty : undefined,
-    unitCount: offerId === "web-emprendimiento" ? qty : undefined,
-    loadingMode: $("q-loading").value || undefined,
-    sourceMaterial: $("q-material").value || undefined,
-    integrationType: $("q-integration").value || undefined,
-    integrationVerified: $("q-int-verified").checked,
-    hasInteractiveMap: $("q-map").checked,
-    interactiveMapVerified: $("q-map-verified").checked,
-    customScopeRequested: $("q-custom").checked,
-    requestedDiscountPercent: Number($("q-discount").value || 0),
-    requestedDeadlineDays: $("q-deadline").value ? Number($("q-deadline").value) : undefined,
-    asOfDate: $("q-asof").value || undefined,
+    unitCount: offerId !== "web-inmobiliaria" ? qty : undefined,
+    loadingMode,
+    sourceMaterial,
+    hasInteractiveMap,
+    hasMigration: offerId === "web-inmobiliaria" ? Boolean($("q-migration")?.checked) : undefined,
+    integrationType,
+    integrationVerified: Boolean($("q-int-verified")?.checked),
+    interactiveMapVerified: offerId === "web-emprendimiento" ? Boolean($("q-map-verified")?.checked) : false,
+    verifiedAddons: Array.from(quoteState.verifiedAddons),
+    requestedAddons: Array.from(quoteState.selectedAddons),
+    requestedDiscountPercent: Number($("q-discount")?.value || 0),
+    requestedRevisions: revisionsRaw ? Number(revisionsRaw) : undefined,
+    requestedDeadlineDays: deadlineRaw ? Number(deadlineRaw) : undefined,
+    customScopeRequested: Boolean($("q-custom")?.checked),
+    customScopeNotes: ($("q-custom-notes")?.value || "").trim() || undefined,
+    includeOptionalMaintenance: Boolean($("q-maintenance")?.checked),
+    displayCurrency: quoteState.displayCurrency,
+    mepRate: Number.isFinite(mepRateVal) && mepRateVal > 0 ? mepRateVal : undefined,
+    projectSubtype: $("q-subtype")?.value || undefined,
+    deliveryFormat: $("q-delivery")?.value || "new_site",
+    mapMode,
+    masterplanQuality: offerId === "web-emprendimiento" ? ($("q-masterplan-quality")?.value || "vector_ready") : undefined,
+    projectCount: offerId === "web-emprendimiento" && projectCountRaw > 1 ? projectCountRaw : undefined,
+    manualAdjustmentAmount: Number.isFinite(manualAdjRaw) && manualAdjRaw !== 0 ? manualAdjRaw : undefined,
+    manualAdjustmentReason: ($("q-manual-reason")?.value || "").trim() || undefined,
+    courtesyNotes: ($("q-courtesy")?.value || "").trim() || undefined,
   };
 
+  if ($("q-optb-enabled")?.checked) {
+    const optBLoad = $("q-optb-loading")?.value || "";
+    const optBMaint = $("q-optb-maintenance")?.value || "";
+    req.optionB = {
+      label: ($("q-optb-label")?.value || "").trim() || "Opción B (+ adicionales)",
+      extraAddons: Array.from(quoteState.optBExtraAddons),
+      removeAddons: Array.from(quoteState.optBRemoveAddons),
+      loadingMode: optBLoad || undefined,
+      includeOptionalMaintenance: optBMaint === "true" ? true : optBMaint === "false" ? false : undefined,
+    };
+  }
+  return req;
+}
+
+function renderAddonCards() {
+  const box = $("q-addons-grid");
+  const offer = currentQuoteOffer();
+  if (!box || !offer) return;
+  const reqPreview = buildQuoteRequestFromForm();
+  const impliedIds = new Set(qResolveImpliedAddons(offer, reqPreview));
+  const cur = quoteState.displayCurrency;
+  box.innerHTML = "";
+
+  for (const addon of (offer.compatible_addons || [])) {
+    const isManual = quoteState.selectedAddons.has(addon.id);
+    const isImpliedOnly = !isManual && impliedIds.has(addon.id);
+    const isActive = isManual || isImpliedOnly;
+
+    const card = document.createElement("div");
+    card.className = `tp-q-addon-card${isManual ? " is-selected" : ""}${isImpliedOnly ? " is-implied" : ""}`;
+
+    const head = document.createElement("label");
+    head.className = "tp-q-addon-head";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = isActive;
+    if (isImpliedOnly) {
+      cb.disabled = true;
+      cb.title = "Incluido automáticamente por la modalidad/configuración elegida";
+    }
+    cb.addEventListener("change", () => {
+      if (cb.checked) quoteState.selectedAddons.add(addon.id);
+      else quoteState.selectedAddons.delete(addon.id);
+      recalcularCotizador();
+    });
+    const titleSpan = document.createElement("span");
+    titleSpan.textContent = addon.name;
+    head.append(cb, titleSpan);
+
+    const meta = document.createElement("div");
+    meta.className = "tp-q-addon-meta";
+    const price = qGetAddonPrice(addon, cur, quoteState.mepRate);
+    const eff = addon.effort_hours || { total_hours: 0, critical_skill_hours: 0 };
+    meta.innerHTML = `
+      <span class="tp-q-addon-price">${esc(qFormatMoney(price, cur))}</span>
+      <span>+${eff.total_hours}h (${eff.critical_skill_hours}h crít.)</span>
+      ${isImpliedOnly ? '<span class="chip ok">Por modalidad</span>' : ""}
+      ${addon.requires_verification ? '<span class="chip no">Requiere verificar</span>' : ""}`;
+
+    card.append(head, meta);
+
+    if (addon.requires_verification && isActive) {
+      const verifyBox = document.createElement("div");
+      verifyBox.className = "tp-q-addon-verify";
+      const note = document.createElement("div");
+      note.textContent = addon.verification_note || "Requiere validación técnica antes de confirmar.";
+      const vLabel = document.createElement("label");
+      const vCb = document.createElement("input");
+      vCb.type = "checkbox";
+      vCb.checked = qIsAddonVerified(addon, reqPreview);
+      vCb.addEventListener("change", () => {
+        if (vCb.checked) {
+          quoteState.verifiedAddons.add(addon.id);
+          if (addon.verification_type === "integration" && $("q-int-verified")) $("q-int-verified").checked = true;
+          if (addon.verification_type === "interactive_map" && $("q-map-verified")) $("q-map-verified").checked = true;
+        } else {
+          quoteState.verifiedAddons.delete(addon.id);
+          if (addon.verification_type === "integration" && $("q-int-verified")) $("q-int-verified").checked = false;
+          if (addon.verification_type === "interactive_map" && $("q-map-verified")) $("q-map-verified").checked = false;
+        }
+        recalcularCotizador();
+      });
+      const vText = document.createElement("span");
+      vText.textContent = "Marcar requisito verificado";
+      vLabel.append(vCb, vText);
+      verifyBox.append(note, vLabel);
+      card.appendChild(verifyBox);
+    }
+
+    box.appendChild(card);
+  }
+}
+
+function renderOptionBAddonCheckboxes() {
+  const extraBox = $("q-optb-extra-addons");
+  const remBox = $("q-optb-remove-addons");
+  const offer = currentQuoteOffer();
+  if (!extraBox || !remBox || !offer) return;
+
+  const renderGroup = (container, setRef) => {
+    container.innerHTML = "";
+    for (const addon of (offer.compatible_addons || [])) {
+      const lbl = document.createElement("label");
+      lbl.className = "tp-q-optb-check";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = setRef.has(addon.id);
+      cb.addEventListener("change", () => {
+        if (cb.checked) setRef.add(addon.id);
+        else setRef.delete(addon.id);
+        recalcularCotizador();
+      });
+      const span = document.createElement("span");
+      span.textContent = addon.name.split(" ").slice(0, 4).join(" ");
+      lbl.title = addon.name;
+      lbl.append(cb, span);
+      container.appendChild(lbl);
+    }
+  };
+
+  renderGroup(extraBox, quoteState.optBExtraAddons);
+  renderGroup(remBox, quoteState.optBRemoveAddons);
+}
+
+function renderQuoteSummary(evaluation) {
+  const statusEl = $("q-eval-status");
+  const metaEl = $("q-eval-meta");
+  const discEl = $("q-disclaimer");
+  const bodyEl = $("q-summary-body");
+  if (!bodyEl) return;
+
+  if (statusEl) {
+    if (evaluation.status === "quoted") {
+      statusEl.className = "chip ok";
+      statusEl.textContent = "Cotizable";
+    } else if (evaluation.status === "needs_info") {
+      statusEl.className = "chip gris";
+      statusEl.textContent = "Faltan datos";
+    } else {
+      statusEl.className = "chip no";
+      statusEl.textContent = "Requiere validación humana";
+    }
+  }
+  if (metaEl) metaEl.textContent = `Vigente hasta ${evaluation.validUntil} · ${evaluation.ruleVersion}`;
+  if (discEl) discEl.textContent = evaluation.disclaimer || "";
+
+  const refA = evaluation.quote || evaluation.referenceEstimate;
+  if (!refA) {
+    bodyEl.innerHTML = '<p class="sub">Completá la cantidad y los campos obligatorios para ver el cálculo en vivo.</p>';
+    return;
+  }
+
+  const isRefOnly = !evaluation.quote;
+  const cur = refA.currency;
+  const mepLine = refA.converted
+    ? `≈ ${qFormatMoney(refA.converted.totalAmount, refA.converted.currency)} (MEP $${qFormatNumberEs(refA.converted.rate, "ARS")})`
+    : "";
+
+  let html = `
+    <div class="tp-q-price-hero">
+      <div class="sub" style="margin-bottom:4px;">${isRefOnly ? "Estimación de referencia (pendiente de validar)" : (evaluation.comparisonOptionB ? "Opción A (recomendada)" : "Total implementación")}</div>
+      <div class="tp-q-price-main">${esc(qFormatMoney(refA.totalAmount, cur))}</div>
+      ${mepLine ? `<div class="tp-q-price-mep">${esc(mepLine)}</div>` : ""}
+      <div class="tp-q-price-split">
+        <span>Seña 50%: <strong>${esc(qFormatMoney(refA.depositAmount, cur))}</strong></span>
+        <span>Saldo 50%: <strong>${esc(qFormatMoney(refA.balanceAmount, cur))}</strong></span>
+      </div>
+      ${refA.optionalMonthlyMaintenance !== null ? `<div class="sub" style="margin-top:6px;">Abono mensual opcional: <strong>${esc(qFormatMoney(refA.optionalMonthlyMaintenance, cur))}/mes</strong>${refA.converted?.optionalMonthlyMaintenance ? ` (≈ ${esc(qFormatMoney(refA.converted.optionalMonthlyMaintenance, refA.converted.currency))})` : ""}</div>` : ""}
+    </div>
+    <div class="tp-q-breakdown">
+      <div class="tp-q-b-row"><span>Base vertical (${refA.limitsSnapshot.quantity} u.)</span><span>${esc(qFormatMoney(refA.baseAmount, cur))}</span></div>
+      ${refA.tierSurcharge ? `<div class="tp-q-b-row"><span>Recargo por tramo</span><span>+${esc(qFormatMoney(refA.tierSurcharge, cur))}</span></div>` : ""}
+      ${(refA.addons || []).map((a) => `<div class="tp-q-b-row is-muted"><span>+ ${esc(a.name)}</span><span>${esc(qFormatMoney(a.amount, cur))}</span></div>`).join("")}
+      ${refA.discountAmount ? `<div class="tp-q-b-row"><span>Descuento (${refA.discountPercent}%)</span><span>-${esc(qFormatMoney(refA.discountAmount, cur))}</span></div>` : ""}
+      ${refA.manualAdjustmentAmount ? `<div class="tp-q-b-row"><span>Ajuste manual</span><span>${refA.manualAdjustmentAmount > 0 ? "+" : ""}${esc(qFormatMoney(refA.manualAdjustmentAmount, cur))}</span></div>` : ""}
+      <div class="tp-q-b-row is-total"><span>Total neto</span><span>${esc(qFormatMoney(refA.totalAmount, cur))}</span></div>
+    </div>`;
+
+  if (evaluation.comparisonOptionB) {
+    const optB = evaluation.comparisonOptionB;
+    const refB = optB.evaluation.quote || optB.evaluation.referenceEstimate;
+    if (refB) {
+      const deltaSign = optB.deltaAmount !== null && optB.deltaAmount > 0 ? "+" : "";
+      const deltaText = optB.deltaAmount !== null ? `${deltaSign}${qFormatMoney(optB.deltaAmount, refB.currency)}` : "-";
+      const deltaHrs = optB.deltaHours !== null ? `${optB.deltaHours > 0 ? "+" : ""}${optB.deltaHours}h` : "";
+      html += `
+        <div class="tp-q-optb-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+            <strong>${esc(optB.label)}</strong>
+            <span class="chip gris">${esc(deltaText)} ${deltaHrs ? `· ${esc(deltaHrs)}` : ""}</span>
+          </div>
+          <div style="font:400 1.25rem/1.15 var(--tp-font-serif);color:var(--tp-slate);">${esc(qFormatMoney(refB.totalAmount, refB.currency))}
+            ${refB.converted ? `<small style="font:600 0.78rem var(--tp-font-sans);color:var(--tp-copper);"> · ≈ ${esc(qFormatMoney(refB.converted.totalAmount, refB.converted.currency))}</small>` : ""}
+          </div>
+          <div class="sub" style="margin-top:4px;">Seña: ${esc(qFormatMoney(refB.depositAmount, refB.currency))} · Saldo: ${esc(qFormatMoney(refB.balanceAmount, refB.currency))} · ${refB.estimatedEffort.totalHours}h totales</div>
+        </div>`;
+    }
+  }
+
+  // Esfuerzo + cruce con Capacidad en memoria
+  const eff = refA.estimatedEffort;
+  const capSnap = (panelState.capacity && panelState.capacity.snapshot) || panelState.capacity || panelState.capacitySnapshot;
+  let capHtml = '<span class="sub">Capacidad semanal: abrí Capacidad o conectá el equipo para cruzar horas disponibles.</span>';
+  if (capSnap && typeof capSnap.remainingTotalHours === "number") {
+    const fitsTotal = eff.totalHours <= capSnap.remainingTotalHours;
+    const fitsCrit = eff.criticalSkillHours <= capSnap.remainingCriticalHours;
+    const fitsStart = capSnap.activeStartsInWeek < capSnap.maxConcurrentStartsPerWeek;
+    const okFit = fitsTotal && fitsCrit && fitsStart;
+    capHtml = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span>Semana <strong>${esc(capSnap.weekStartIso)}</strong> · Disp: ${capSnap.remainingTotalHours}h (${capSnap.remainingCriticalHours}h crít.) · Inicios ${capSnap.activeStartsInWeek}/${capSnap.maxConcurrentStartsPerWeek}</span>
+        <span class="chip ${okFit ? "ok" : "no"}">${okFit ? "Entra en cupo" : "Supera cupo actual"}</span>
+      </div>`;
+  }
+
+  html += `
+    <div class="tp-q-effort-box">
+      <div style="display:flex;justify-content:space-between;gap:8px;">
+        <span>Esfuerzo estimado</span>
+        <strong>${eff.totalHours}h totales · ${eff.criticalSkillHours}h críticas</strong>
+      </div>
+      ${capHtml}
+    </div>`;
+
+  bodyEl.innerHTML = html;
+}
+
+function renderQuoteAlertsAndChecklist(evaluation) {
+  const alertsEl = $("q-alerts-list");
+  const checkEl = $("q-checklist-box");
+  if (alertsEl) {
+    alertsEl.innerHTML = "";
+    if (evaluation.missing_fields && evaluation.missing_fields.length > 0) {
+      const d = document.createElement("div");
+      d.className = "tp-q-alert-item is-warn";
+      d.innerHTML = `<strong>Faltan datos obligatorios</strong><span>${esc(evaluation.missing_fields.join(", "))}</span>`;
+      alertsEl.appendChild(d);
+    }
+    for (const al of (evaluation.humanAlerts || [])) {
+      const d = document.createElement("div");
+      d.className = `tp-q-alert-item ${al.level === "block" ? "is-block" : "is-warn"}`;
+      d.innerHTML = `<strong>${esc(al.title)}</strong><span>${esc(al.detail)}</span>`;
+      alertsEl.appendChild(d);
+    }
+    if (!alertsEl.children.length) {
+      const ok = document.createElement("div");
+      ok.className = "tp-notice tp-notice-ok";
+      ok.style.marginBottom = "0";
+      ok.textContent = "Sin bloqueos de ficha. Podés enviar esta propuesta.";
+      alertsEl.appendChild(ok);
+    }
+  }
+  if (checkEl) {
+    const items = evaluation.prePromiseChecklist || [];
+    if (!items.length) {
+      checkEl.innerHTML = "";
+      return;
+    }
+    const ul = document.createElement("ul");
+    ul.className = "tp-q-checklist";
+    for (const item of items) {
+      const li = document.createElement("li");
+      const lbl = document.createElement("label");
+      lbl.style.display = "flex";
+      lbl.style.gap = "8px";
+      lbl.style.alignItems = "flex-start";
+      lbl.style.cursor = "pointer";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      const sp = document.createElement("span");
+      sp.textContent = item;
+      lbl.append(cb, sp);
+      li.appendChild(lbl);
+      ul.appendChild(li);
+    }
+    checkEl.innerHTML = "";
+    checkEl.appendChild(ul);
+  }
+}
+
+function updateQuoteMessageUI(evaluation, request, forceOverwrite = false) {
+  const msgOut = buildQuoteMessageLocal({
+    channel: quoteState.messageChannel,
+    clientName: $("q-client-name")?.value || "",
+    projectName: $("q-project-name")?.value || "",
+    request,
+    evaluation,
+    showMepInMessage: quoteState.showMepInMessage,
+    validityDays: Number($("q-validity-days")?.value || 7) || 7,
+  });
+  quoteState.lastMessageOutput = msgOut;
+
+  const isEmail = quoteState.messageChannel === "email_formal";
+  if ($("q-email-subject-wrap")) $("q-email-subject-wrap").hidden = !isEmail;
+  if ($("q-msg-subject") && (forceOverwrite || !quoteState.messageDirty)) {
+    $("q-msg-subject").value = msgOut.subject || "";
+  }
+  if ($("q-msg-body") && (forceOverwrite || !quoteState.messageDirty)) {
+    $("q-msg-body").value = msgOut.body || "";
+  }
+}
+
+function recalcularCotizador(forceMessage = false) {
+  const req = buildQuoteRequestFromForm();
+  const ev = evaluateQuoteLocal(req, quoteState.catalog);
+  quoteState.lastRequest = req;
+  quoteState.lastEvaluation = ev;
+
+  if ($("q-int-verified-wrap")) {
+    $("q-int-verified-wrap").hidden = !($("q-integration") && $("q-integration").value !== "none");
+  }
+  if ($("q-custom-notes-wrap")) {
+    $("q-custom-notes-wrap").hidden = !Boolean($("q-custom")?.checked);
+  }
+  if ($("q-optb-panel")) {
+    $("q-optb-panel").hidden = !Boolean($("q-optb-enabled")?.checked);
+  }
+
+  renderAddonCards();
+  renderQuoteSummary(ev);
+  renderQuoteAlertsAndChecklist(ev);
+  updateQuoteMessageUI(ev, req, forceMessage);
+}
+
+function renderQuoteHistory() {
+  const box = $("q-history-body");
+  if (!box) return;
+  box.innerHTML = "";
+
+  let logs = quoteState.logs || [];
+  if (quoteState.historyFilter === "opportunity" && quoteState.opportunityId) {
+    logs = logs.filter((l) => l.opportunity_id === quoteState.opportunityId);
+  }
+
+  if (!logs.length) {
+    const empty = document.createElement("p");
+    empty.className = "sub";
+    empty.textContent = quoteState.historyFilter === "opportunity" && !quoteState.opportunityId
+      ? "Seleccioná un prospecto para filtrar su historial, o cambiá a Todas."
+      : "Todavía no hay cotizaciones guardadas para este filtro.";
+    box.appendChild(empty);
+    return;
+  }
+
+  const oppById = new Map((panelState.opportunities || []).map((o) => [o.id, o]));
+
+  for (const log of logs) {
+    let parsedInput = {};
+    try { parsedInput = JSON.parse(log.input_payload_json || "{}"); } catch {}
+    let parsedOutput = {};
+    try { parsedOutput = JSON.parse(log.output_payload_json || "{}"); } catch {}
+
+    const opp = log.opportunity_id ? oppById.get(log.opportunity_id) : null;
+    const labelName = opp?.company_name || parsedInput.projectName || parsedInput.clientName || "Cotización libre";
+    const status = parsedOutput.status || (log.requires_human_review ? "escalate" : "quoted");
+    const statusClass = status === "quoted" ? "ok" : status === "needs_info" ? "gris" : "no";
+    const statusText = status === "quoted" ? "Cotizable" : status === "needs_info" ? "Faltan datos" : "Validación";
+    const totalStr = log.total_amount !== null && log.total_amount !== undefined
+      ? qFormatMoney(Number(log.total_amount), log.currency || parsedInput.displayCurrency || "ARS")
+      : "Sin monto cerrado";
+
+    const row = document.createElement("div");
+    row.className = "tp-q-history-row";
+
+    const main = document.createElement("div");
+    main.className = "tp-q-history-main";
+    main.innerHTML = `
+      <div><strong>${esc(labelName)}</strong> · <span class="tp-mono">${esc(log.offer_id)}</span></div>
+      <small class="sub">${esc(formatShortDate(log.created_at) || log.created_at)} · ${esc(totalStr)} · ${esc(log.rule_version)}${log.created_by_user_id ? ` · ${esc(ownerNameOf(log.created_by_user_id))}` : ""}</small>`;
+
+    const actions = document.createElement("div");
+    actions.className = "tp-q-history-actions";
+    const stPill = document.createElement("span");
+    stPill.className = `chip ${statusClass}`;
+    stPill.textContent = statusText;
+
+    const reopenBtn = document.createElement("button");
+    reopenBtn.type = "button";
+    reopenBtn.className = "tp-btn-secondary tp-btn-sm";
+    reopenBtn.textContent = "Reabrir y ajustar";
+    reopenBtn.addEventListener("click", () => reopenQuoteFromLog(log, parsedInput));
+
+    actions.append(stPill, reopenBtn);
+    row.append(main, actions);
+    box.appendChild(row);
+  }
+}
+
+function reopenQuoteFromLog(log, parsedInput) {
+  const payload = parsedInput && typeof parsedInput === "object" ? parsedInput : {};
+  const offerId = payload.offerId || log.offer_id || "web-inmobiliaria";
+  if ((quoteState.catalog.offers || []).some((o) => o.id === offerId)) {
+    quoteState.offerId = offerId;
+  }
+
+  quoteState.opportunityId = log.opportunity_id || payload.opportunityId || "";
+  if ($("q-opp-select")) $("q-opp-select").value = quoteState.opportunityId;
+  renderSelectedOppMeta();
+
+  if (payload.displayCurrency === "USD" || payload.displayCurrency === "ARS") {
+    quoteState.displayCurrency = payload.displayCurrency;
+    syncCurrencyButtons();
+  }
+  if (Number(payload.mepRate) > 0) {
+    quoteState.mepRate = Number(payload.mepRate);
+    if ($("q-mep-rate")) $("q-mep-rate").value = String(quoteState.mepRate);
+  }
+  if (payload.messageChannel === "email_formal" || payload.messageChannel === "whatsapp_felipe") {
+    quoteState.messageChannel = payload.messageChannel;
+    syncChannelButtons();
+  }
+
+  if ($("q-client-name")) $("q-client-name").value = payload.clientName || "";
+  if ($("q-project-name")) $("q-project-name").value = payload.projectName || "";
+
+  syncOfferSpecificControls(false);
+
+  const qty = payload.propertyCount ?? payload.unitCount;
+  if ($("q-qty") && qty !== undefined && qty !== null) $("q-qty").value = String(qty);
+  if ($("q-subtype") && payload.projectSubtype) $("q-subtype").value = payload.projectSubtype;
+  if ($("q-delivery") && payload.deliveryFormat) $("q-delivery").value = payload.deliveryFormat;
+  if ($("q-loading") && payload.loadingMode) $("q-loading").value = payload.loadingMode;
+  if ($("q-material") && payload.sourceMaterial) $("q-material").value = payload.sourceMaterial;
+  if ($("q-integration") && payload.integrationType) $("q-integration").value = payload.integrationType;
+  if ($("q-int-verified")) $("q-int-verified").checked = Boolean(payload.integrationVerified);
+  if ($("q-migration")) $("q-migration").checked = Boolean(payload.hasMigration);
+  if ($("q-map-mode")) {
+    $("q-map-mode").value = payload.mapMode || (payload.hasInteractiveMap ? "2d_interactive" : "none");
+  }
+  if ($("q-masterplan-quality") && payload.masterplanQuality) $("q-masterplan-quality").value = payload.masterplanQuality;
+  if ($("q-map-verified")) $("q-map-verified").checked = Boolean(payload.interactiveMapVerified);
+  if ($("q-project-count")) $("q-project-count").value = String(payload.projectCount || 1);
+
+  if ($("q-discount")) $("q-discount").value = String(payload.requestedDiscountPercent ?? 0);
+  if ($("q-deadline")) $("q-deadline").value = payload.requestedDeadlineDays ?? "";
+  if ($("q-revisions")) $("q-revisions").value = String(payload.requestedRevisions ?? currentQuoteOffer()?.limits?.revisions_included ?? 2);
+  if ($("q-asof") && payload.asOfDate) $("q-asof").value = payload.asOfDate;
+  if ($("q-maintenance")) $("q-maintenance").checked = Boolean(payload.includeOptionalMaintenance);
+  if ($("q-custom")) $("q-custom").checked = Boolean(payload.customScopeRequested);
+  if ($("q-custom-notes")) $("q-custom-notes").value = payload.customScopeNotes || "";
+  if ($("q-manual-adj")) $("q-manual-adj").value = String(payload.manualAdjustmentAmount ?? 0);
+  if ($("q-manual-reason")) $("q-manual-reason").value = payload.manualAdjustmentReason || "";
+  if ($("q-courtesy")) $("q-courtesy").value = payload.courtesyNotes || "";
+
+  quoteState.selectedAddons = new Set(Array.isArray(payload.requestedAddons) ? payload.requestedAddons : []);
+  quoteState.verifiedAddons = new Set(Array.isArray(payload.verifiedAddons) ? payload.verifiedAddons : []);
+
+  const optB = payload.optionB;
+  if ($("q-optb-enabled")) $("q-optb-enabled").checked = Boolean(optB);
+  if (optB) {
+    if ($("q-optb-label")) $("q-optb-label").value = optB.label || "Opción B (+ adicionales)";
+    if ($("q-optb-loading")) $("q-optb-loading").value = optB.loadingMode || "";
+    if ($("q-optb-maintenance")) {
+      $("q-optb-maintenance").value = optB.includeOptionalMaintenance === true ? "true" : optB.includeOptionalMaintenance === false ? "false" : "";
+    }
+    quoteState.optBExtraAddons = new Set(Array.isArray(optB.extraAddons) ? optB.extraAddons : []);
+    quoteState.optBRemoveAddons = new Set(Array.isArray(optB.removeAddons) ? optB.removeAddons : []);
+  } else {
+    quoteState.optBExtraAddons = new Set();
+    quoteState.optBRemoveAddons = new Set();
+  }
+
+  renderQtyChips();
+  renderOptionBAddonCheckboxes();
+  quoteState.messageDirty = false;
+  recalcularCotizador(true);
+  if (payload.generatedMessage && $("q-msg-body")) {
+    $("q-msg-body").value = payload.generatedMessage;
+  }
+  persistQuotePrefs();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  avisar("Cotización reabierta para ajustar");
+}
+
+function syncCurrencyButtons() {
+  $("q-currency-usd")?.classList.toggle("is-active", quoteState.displayCurrency === "USD");
+  $("q-currency-ars")?.classList.toggle("is-active", quoteState.displayCurrency === "ARS");
+  renderVerticalSelector();
+  if ($("q-maintenance-label")) {
+    const offer = currentQuoteOffer();
+    if (offer) {
+      $("q-maintenance-label").textContent = `Incluir abono mensual opcional (${qFormatMoney(qGetMaintenancePrice(offer, quoteState.displayCurrency, quoteState.mepRate), quoteState.displayCurrency)}/mes)`;
+    }
+  }
+}
+
+function syncChannelButtons() {
+  $("q-ch-wa")?.classList.toggle("is-active", quoteState.messageChannel === "whatsapp_felipe");
+  $("q-ch-email")?.classList.toggle("is-active", quoteState.messageChannel === "email_formal");
+}
+
+async function cargarCatalogoYHistorialCotizador() {
+  let loadedFromRemote = false;
+  if (equipoEstado.configured || equipoEstado.connected) {
+    const res = await apiStatus("/api/remoto/quote?includeCatalog=1");
+    if (res.ok && res.data) {
+      $("cotizadorOfflineNotice").innerHTML = "";
+      if (res.data.catalog && Array.isArray(res.data.catalog.offers)) {
+        quoteState.catalog = res.data.catalog;
+        quoteState.catalogSource = "live";
+        loadedFromRemote = true;
+      }
+      if (Array.isArray(res.data.logs)) {
+        quoteState.logs = res.data.logs;
+      }
+      if (!panelState.loaded.cap && equipoEstado.connected) {
+        cargarRemotoCapacidad().then(() => {
+          if (quoteState.lastEvaluation) renderQuoteSummary(quoteState.lastEvaluation);
+        }).catch(() => {});
+      }
+    } else if (!res.ok) {
+      renderOfflineNotice("cotizadorOfflineNotice", res, abrirVistaCotizador);
+    }
+  } else {
+    $("cotizadorOfflineNotice").innerHTML = '<div class="tp-notice tp-notice-warn"><span><strong>Modo offline:</strong> calculás y armás mensajes localmente. Para guardar en D1 o ver historial compartido, conectá el equipo.</span><button type="button" class="tp-btn-secondary tp-btn-sm" id="q-go-equipo-btn">Configurar Equipo</button></div>';
+    $("q-go-equipo-btn")?.addEventListener("click", () => irA("equipo"));
+  }
+
+  if (!loadedFromRemote) {
+    const localCat = await apiStatus("/api/cotizador/catalogo");
+    if (localCat.ok && localCat.data?.ok && localCat.data?.catalog && Array.isArray(localCat.data.catalog.offers)) {
+      quoteState.catalog = localCat.data.catalog;
+      quoteState.catalogSource = "workspace";
+    } else {
+      quoteState.catalogSource = "offline";
+    }
+  }
+
+  updateCatalogBadge();
+  syncOfferSpecificControls(false);
+  recalcularCotizador();
+  renderQuoteHistory();
+}
+
+function abrirVistaCotizador() {
+  populateQuoteProspectSelect();
+  updateCatalogBadge();
+  syncCurrencyButtons();
+  syncChannelButtons();
+  if ($("q-mep-rate") && !$("q-mep-rate").dataset.userEdited) {
+    $("q-mep-rate").value = String(quoteState.mepRate);
+  }
+  if ($("q-show-mep")) $("q-show-mep").checked = quoteState.showMepInMessage;
+  syncOfferSpecificControls(!quoteState.catalogLoadedOnce);
+  quoteState.catalogLoadedOnce = true;
+  recalcularCotizador();
+  renderQuoteHistory();
+  cargarCatalogoYHistorialCotizador();
+}
+
+/* Bind eventos del Cotizador v2 */
+$("q-opp-select")?.addEventListener("change", (e) => {
+  quoteState.opportunityId = e.currentTarget.value || "";
+  const opp = getSelectedQuoteOpportunity();
+  if (opp) {
+    const guess = inferOfferAndSubtypeForOpp(opp);
+    quoteState.offerId = guess.offerId;
+    if ($("q-subtype")) $("q-subtype").value = guess.subtype;
+    if ($("q-client-name") && !$("q-client-name").value.trim()) $("q-client-name").value = opp.contact_name || "";
+    if ($("q-project-name") && !$("q-project-name").value.trim()) $("q-project-name").value = opp.company_name || "";
+    syncOfferSpecificControls(false);
+  }
+  renderSelectedOppMeta();
+  if (quoteState.historyFilter === "opportunity") renderQuoteHistory();
+  recalcularCotizador();
+});
+
+document.querySelectorAll("[data-q-currency]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    quoteState.displayCurrency = btn.dataset.qCurrency === "ARS" ? "ARS" : "USD";
+    persistQuotePrefs();
+    syncCurrencyButtons();
+    recalcularCotizador();
+  });
+});
+
+document.querySelectorAll("[data-q-channel]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    quoteState.messageChannel = btn.dataset.qChannel === "email_formal" ? "email_formal" : "whatsapp_felipe";
+    persistQuotePrefs();
+    syncChannelButtons();
+    quoteState.messageDirty = false;
+    recalcularCotizador(true);
+  });
+});
+
+$("q-mep-rate")?.addEventListener("input", (e) => {
+  e.currentTarget.dataset.userEdited = "1";
+  const val = Number(e.currentTarget.value);
+  if (Number.isFinite(val) && val > 0) {
+    quoteState.mepRate = val;
+    persistQuotePrefs();
+    syncCurrencyButtons();
+  }
+  recalcularCotizador();
+});
+
+$("q-show-mep")?.addEventListener("change", (e) => {
+  quoteState.showMepInMessage = Boolean(e.currentTarget.checked);
+  persistQuotePrefs();
+  recalcularCotizador();
+});
+
+[
+  "q-client-name", "q-project-name", "q-subtype", "q-delivery", "q-qty",
+  "q-loading", "q-material", "q-integration", "q-int-verified", "q-migration",
+  "q-map-mode", "q-masterplan-quality", "q-map-verified", "q-project-count",
+  "q-discount", "q-deadline", "q-revisions", "q-asof", "q-maintenance",
+  "q-custom", "q-custom-notes", "q-manual-adj", "q-manual-reason", "q-courtesy",
+  "q-optb-enabled", "q-optb-label", "q-optb-loading", "q-optb-maintenance",
+  "q-validity-days",
+].forEach((id) => {
+  const el = $(id);
+  if (!el) return;
+  const evName = el.tagName === "SELECT" || el.type === "checkbox" || el.type === "date" ? "change" : "input";
+  el.addEventListener(evName, () => {
+    if (id === "q-qty") renderQtyChips();
+    recalcularCotizador();
+  });
+});
+
+$("q-msg-body")?.addEventListener("input", () => { quoteState.messageDirty = true; });
+$("q-msg-subject")?.addEventListener("input", () => { quoteState.messageDirty = true; });
+
+$("q-btn-regen")?.addEventListener("click", () => {
+  quoteState.messageDirty = false;
+  recalcularCotizador(true);
+  avisar("Mensaje regenerado");
+});
+
+$("q-btn-copy")?.addEventListener("click", async () => {
+  const body = $("q-msg-body")?.value || "";
+  const subj = $("q-msg-subject")?.value || "";
+  const full = quoteState.messageChannel === "email_formal" && subj ? `Asunto: ${subj}\n\n${body}` : body;
+  const ok = await copiarTexto(full);
+  avisar(ok ? "Mensaje copiado" : "No se pudo copiar");
+});
+
+$("q-btn-wa")?.addEventListener("click", () => {
+  const opp = getSelectedQuoteOpportunity();
+  const base = opp ? waHref(opp.contact_phone, opp.phone_normalized) : null;
+  if (!base) {
+    avisar("Seleccioná un prospecto con teléfono válido");
+    return;
+  }
+  const msg = ($("q-msg-body")?.value || "").trim();
+  abrir(`${base}?text=${encodeURIComponent(msg)}`);
+});
+
+$("q-btn-save")?.addEventListener("click", async () => {
+  const btn = $("q-btn-save");
+  const statusEl = $("q-save-status");
+  if (!equipoEstado.configured && !equipoEstado.connected) {
+    avisar("Conectá el equipo para guardar en D1");
+    return;
+  }
+  const req = buildQuoteRequestFromForm();
+  const payload = {
+    ...req,
+    clientName: ($("q-client-name")?.value || "").trim() || undefined,
+    projectName: ($("q-project-name")?.value || "").trim() || undefined,
+    messageChannel: quoteState.messageChannel,
+    generatedMessage: ($("q-msg-body")?.value || "").trim() || undefined,
+  };
+  btn.disabled = true;
+  if (statusEl) statusEl.textContent = "Guardando en D1...";
   const res = await apiStatus("/api/remoto/quote", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  if (!res.ok && res.data?.offline) {
-    renderOfflineNotice("cotizadorOfflineNotice", res, verificarEstadoCotizador);
-  } else {
-    $("cotizadorOfflineNotice").innerHTML = "";
-  }
-  const data = res.data || {};
-  const out = $("panel-quote-output");
-  if (!out) return;
-  out.innerHTML = "";
-  const box = document.createElement("div");
-  box.style.display = "block";
-  const r = data.result;
-  if (!r) {
-    box.className = "tp-notice tp-notice-danger";
-    box.textContent = data.message || data.error || "No se pudo evaluar la cotización.";
-    out.appendChild(box);
-    return;
-  }
-  box.className = r.status === "quoted"
-    ? "tp-notice tp-notice-ok"
-    : r.status === "needs_info"
-      ? "tp-notice tp-notice-warn"
-      : "tp-notice tp-notice-danger";
-
-  const head = document.createElement("p");
-  head.style.fontWeight = "700";
-  head.style.margin = "0 0 8px";
-  head.textContent = `Estado: ${r.status} · Log: ${data.quoteLogId} · Versión: ${r.ruleVersion} (vigente hasta ${r.validUntil})`;
-  box.appendChild(head);
-
-  if (r.missing_fields && r.missing_fields.length > 0) {
-    const pMiss = document.createElement("p");
-    pMiss.style.margin = "4px 0";
-    pMiss.textContent = `Faltan datos obligatorios: ${r.missing_fields.join(", ")}`;
-    box.appendChild(pMiss);
-  }
-  if (r.escalation_reasons && r.escalation_reasons.length > 0) {
-    const ul = document.createElement("ul");
-    ul.style.margin = "6px 0";
-    for (const item of r.escalation_reasons) {
-      const li = document.createElement("li");
-      li.textContent = `[${item.code}] ${item.message}`;
-      ul.appendChild(li);
+  btn.disabled = false;
+  if (res.ok && res.data) {
+    if (res.data.log) {
+      quoteState.logs = [res.data.log, ...quoteState.logs.filter((x) => x.id !== res.data.log.id)];
+      renderQuoteHistory();
+    } else {
+      cargarCatalogoYHistorialCotizador();
     }
-    box.appendChild(ul);
+    if (quoteState.opportunityId && res.data.result?.status === "quoted") {
+      const opp = panelState.opportunities.find((o) => o.id === quoteState.opportunityId);
+      if (opp && ["registered", "qualified", "validated"].includes(opp.status)) {
+        opp.status = "quoted";
+        renderOpportunities();
+        renderSelectedOppMeta();
+      }
+    }
+    if (statusEl) statusEl.textContent = `Guardada en D1 (Log: ${res.data.quoteLogId})`;
+    avisar(`Cotización guardada (${res.data.quoteLogId})`);
+  } else {
+    const errMsg = res.data?.message || res.data?.error || "No se pudo guardar en D1";
+    if (statusEl) statusEl.textContent = errMsg;
+    avisar(errMsg);
   }
-  if (r.quote) {
-    const pQuote = document.createElement("p");
-    pQuote.style.margin = "6px 0 0";
-    pQuote.textContent = `Total (${r.quote.currency}): ${r.quote.totalAmount} (Seña: ${r.quote.depositAmount} / Saldo: ${r.quote.balanceAmount}) · Esfuerzo estimado: ${r.quote.estimatedEffort.totalHours}h total / ${r.quote.estimatedEffort.criticalSkillHours}h crítica.`;
-    box.appendChild(pQuote);
-  }
-  out.appendChild(box);
+});
+
+document.querySelectorAll("[data-q-hist-filter]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    quoteState.historyFilter = btn.dataset.qHistFilter === "opportunity" ? "opportunity" : "all";
+    document.querySelectorAll("[data-q-hist-filter]").forEach((b) => b.classList.toggle("is-active", b === btn));
+    renderQuoteHistory();
+  });
+});
+
+$("q-hist-refresh")?.addEventListener("click", () => {
+  cargarCatalogoYHistorialCotizador();
 });
 
 /* ───────── 9. MÉTRICAS (D1) ───────── */
