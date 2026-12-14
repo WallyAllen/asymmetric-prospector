@@ -200,6 +200,25 @@ def test_cola_y_check_permiten_pendientes_propios_pero_bloquean_companeros(tmp_p
             assert chk_simon["claimed"] is True
 
 
+def test_dotenv_quita_comentarios_inline_y_env_example_limpio(tmp_path, monkeypatch):
+    import os
+    from prospector import config as cfg_mod
+
+    assert cfg_mod._parse_env_value("54          # prefijo para teléfonos") == "54"
+    assert cfg_mod._parse_env_value('"valor # literal"') == "valor # literal"
+
+    env_tmp = tmp_path / ".env"
+    env_tmp.write_text("TEST_WA_CC_PARSED=54   # comentario\n", encoding="utf-8")
+    monkeypatch.delenv("TEST_WA_CC_PARSED", raising=False)
+    cfg_mod._load_dotenv(env_tmp)
+    assert os.environ["TEST_WA_CC_PARSED"] == "54"
+
+    example_txt = (cfg_mod.BASE_DIR / ".env.example").read_text(encoding="utf-8")
+    for line in example_txt.splitlines():
+        if line.startswith(("WA_COUNTRY_CODE=", "AUDIT_MIN_SCORE=", "AUDIT_VISION_THRESHOLD=")):
+            assert "#" not in line
+
+
 def test_tarea_enviado_whatsapp_y_mail_disparan_sync_best_effort(tmp_path):
     lead_wa = _lead("wa-1", "+5491155551111")
     lead_mail = _lead("mail-1", "+5491155552222", email="uno@ejemplo.com")
@@ -570,6 +589,61 @@ def test_endpoints_remotos_proxy_sin_red(monkeypatch):
             assert "spend_prospector=100" in upstream_calls[-1]["url"]
             assert "spend_google_ads=200" in upstream_calls[-1]["url"]
             assert "spend_meta_ads=50" in upstream_calls[-1]["url"]
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_cotizador_remoto_query_params_y_catalogo_local(monkeypatch):
+    for var in ("AGENCY_PANEL_URL", "AGENCY_PANEL_TOKEN", "CF_ACCESS_CLIENT_ID",
+                "CF_ACCESS_CLIENT_SECRET", "PROSPECTOR_USER_ID"):
+        monkeypatch.delenv(var, raising=False)
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), panel._Handler)
+    port = server.server_address[1]
+    t = threading.Thread(target=server.serve_forever, daemon=True)
+    t.start()
+    base = f"http://127.0.0.1:{port}"
+
+    upstream_calls: list[dict] = []
+    real_urlopen = urllib.request.urlopen
+
+    def fake_urlopen(req, timeout=None):
+        if req.full_url.startswith(base):
+            return real_urlopen(req, timeout=timeout)
+        upstream_calls.append({"url": req.full_url, "method": req.get_method()})
+        if "/api/panel/quote" in req.full_url:
+            return _MockUpstreamResponse(200, {
+                "ok": True,
+                "logs": [],
+                "catalog": {"offers": [{"id": "web-inmobiliaria"}]},
+            })
+        raise AssertionError(f"URL inesperada: {req.full_url}")
+
+    try:
+        with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            agency_panel.save_local_config({
+                "url": "https://panel.ejemplo.com",
+                "user_id": "simon",
+                "cf_access_client_id": "id_test",
+                "cf_access_client_secret": "sec_test",
+            })
+
+            st_qg, d_qg = _http_json(base, "/api/remoto/quote?includeCatalog=1&opportunityId=opp-1")
+            assert st_qg == 200
+            assert d_qg["ok"] is True
+            assert "includeCatalog=1" in upstream_calls[-1]["url"]
+            assert "opportunityId=opp-1" in upstream_calls[-1]["url"]
+
+            st_cat, d_cat = _http_json(base, "/api/cotizador/catalogo")
+            assert st_cat == 200
+            assert isinstance(d_cat, dict)
+            assert d_cat["ok"] is True
+            assert [o["id"] for o in d_cat["catalog"]["offers"]] == [
+                "web-inmobiliaria",
+                "web-emprendimiento",
+                "web-alojamiento",
+            ]
     finally:
         server.shutdown()
         server.server_close()

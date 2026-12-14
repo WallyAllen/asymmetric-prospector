@@ -2,24 +2,32 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-def _load_dotenv() -> None:
+def _parse_env_value(raw: str) -> str:
+    """Limpia espacios, comillas externas y comentarios `#` inline no entrecomillados."""
+    val = raw.strip()
+    if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+        return val[1:-1]
+    return re.split(r"\s+#", val, maxsplit=1)[0].strip().strip('"').strip("'")
+
+
+def _load_dotenv(env_path: Path | None = None) -> None:
     """Carga .env sin depender de python-dotenv (una dependencia menos)."""
-    env_path = BASE_DIR / ".env"
-    if not env_path.exists():
+    target = env_path or (BASE_DIR / ".env")
+    if not target.exists():
         return
-    for line in env_path.read_text(encoding="utf-8").splitlines():
+    for line in target.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, _, value = line.partition("=")
-        key, value = key.strip(), value.strip().strip('"').strip("'")
-        os.environ.setdefault(key, value)
+        os.environ.setdefault(key.strip(), _parse_env_value(value))
 
 
 _load_dotenv()
