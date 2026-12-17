@@ -356,7 +356,7 @@ CONSECUENCIA_INMOBILIARIA = {
         "El que está eligiendo a quién darle su casa para vender compara dos o tres webs, y la que tarda queda última.",
     ),
     "sin_contacto": (
-        "El que ve una casa que le gusta tiene que salir a buscar tu número, y casi siempre lo deja para después.",
+        "El que ve una casa que le gusta tiene que buscar tu número, y casi siempre lo deja para después.",
         "El propietario que te recomendaron entra a mirarte y no tiene cómo escribirte desde ahí.",
     ),
     "sin_tel_movil": (
@@ -478,8 +478,11 @@ PROPIEDADES_MAIL_V6 = {
         "Las propiedades salen de tu {sistema}: no cargás nada dos veces.",
     ),
     "desconocido": (
-        "Tu web nueva funciona con lo que ya uses para las propiedades.",
-        "Tu web nueva se adapta a lo que uses para las propiedades.",
+        # Diez palabras como mucho, igual que las de "crm". La línea de
+        # felipeborrazas.com en la firma (e1c3c94) llevó el peor mail de
+        # `sin_contacto` a 151 palabras, sobre el tope de 150 de `validar`.
+        "Tu web nueva funciona con lo que uses para las propiedades.",
+        "Tu web nueva se adapta a lo que uses para propiedades.",
     ),
 }
 

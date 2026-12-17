@@ -17,7 +17,7 @@ from tests.test_plantilla_v6 import (LINKEDIN, REGLAS, _bloques, _Cfg, _f,  # no
                                      _lead, _mail)
 
 VETE = "veterinarias la plata"
-GENERICO = "cerrajerias ejemplo"     # nicho que `rubro_de` no reconoce
+GENERICO = "relojerias ejemplo"      # nicho que `rubro_de` no reconoce (cerrajerías ya es climatización y cierres)
 
 
 class TestMailV6Rubros(unittest.TestCase):
@@ -117,7 +117,9 @@ class TestMailV6Rubros(unittest.TestCase):
     def test_compose_forzado_no_vuelve_a_la_plantilla_de_septiembre(self):
         """Con `redactar_todos` en la etapa, `compose --forzar` pisaba la v6 de
         cualquier rubro con la plantilla o la IA de septiembre."""
+        from functools import partial
         from prospector import pipeline
+        from tests.test_plantilla_v6 import HOY
         leads = [_lead(_f("carga_lenta"), id="ejemplo-vete", nicho=VETE),
                  _lead(_f("sin_contacto"), id="ejemplo-gen", nicho=GENERICO),
                  _lead(_f("overflow_mobile"), id="ejemplo-inmo")]
@@ -130,7 +132,13 @@ class TestMailV6Rubros(unittest.TestCase):
                 mock.patch.object(pipeline, "merge_leads", side_effect=lambda a, b: a), \
                 mock.patch.object(pipeline, "save_leads"), \
                 mock.patch.object(pipeline, "exportar_preview"), \
-                mock.patch.object(pipeline, "exportar_whatsapp"):
+                mock.patch.object(pipeline, "exportar_whatsapp"), \
+                mock.patch.object(pipeline, "redactar_mail_v6",
+                                  partial(pipeline.redactar_mail_v6, hoy=HOY)), \
+                mock.patch.object(pipeline, "redactar_whatsapp",
+                                  partial(pipeline.redactar_whatsapp, hoy=HOY)):
+            # Sin `hoy` fijo, la etapa usa `date.today()`: pasados 14 días de la
+            # auditoría de los fixtures (`RECIENTE`), los descartaba por vieja.
             pipeline.redactar_correos(cfg, forzar=True)
         for lead in leads:
             with self.subTest(lead=lead.id):
