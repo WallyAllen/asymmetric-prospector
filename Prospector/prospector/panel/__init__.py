@@ -34,6 +34,7 @@ from ..storage import load_leads, merge_leads, read_json, to_absolute
 from ..telefono import para_whatsapp
 from ..utils import registrable_domain
 from ..zonas import ETIQUETAS_ZONA, estado_zona, zona_de
+from . import updater
 
 PUERTO = 8765
 APAGAR_TRAS_S = 10 * 60
@@ -41,6 +42,27 @@ _PAGINA = Path(__file__).with_name("index.html")
 _NOMBRE_PAIS = {"ar": "Argentina", "es": "España", "us": "EE. UU."}
 _ZONA_LOCAL = ZoneInfo(_TZ_POR_PAIS["ar"])
 _LISTOS = {"listo", "listo_whatsapp"}
+_servidor_http: ThreadingHTTPServer | None = None
+
+
+def _reiniciar_servidor() -> None:
+    """Cierra el servidor actual para liberar el puerto y relanza `prospector.panel`."""
+    global _servidor_http
+    srv = _servidor_http
+    _servidor_http = None
+    if srv is not None:
+        try:
+            srv.shutdown()
+            srv.server_close()
+        except Exception:
+            pass
+    subprocess.Popen(
+        [sys.executable, "-m", "prospector.panel"],
+        cwd=BASE_DIR,
+        close_fds=True,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    os._exit(0)
 
 
 # ─────────────────────────────── Leads ───────────────────────────────
@@ -620,6 +642,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._json(_estado_trabajo())
         elif url.path == "/api/equipo":
             self._json(_estado_equipo())
+        elif url.path == "/api/actualizacion":
+            self._json(updater.check_updates(force=q.get("forzar") in ("1", "true")))
         elif url.path == "/api/remoto/opportunities":
             cfg = agency_panel.AgencyPanelConfig.from_env()
             params = {
@@ -730,6 +754,12 @@ class _Handler(BaseHTTPRequestHandler):
                     payload["ownerId"] = cfg.user_id
             st, data = agency_panel.panel_api_request("POST", "capacity", body=payload, config=cfg)
             return self._json(data, st)
+        if ruta == "/api/actualizacion/aplicar":
+            codigo, res = updater.apply_update(busy_check=lambda: bool(_trabajo.get("activo")))
+            self._json(res, codigo)
+            if codigo == 200 and res.get("updated") and res.get("needs_restart") and _servidor_http is not None:
+                threading.Timer(0.35, _reiniciar_servidor).start()
+            return
         if ruta == "/api/remoto/quote":
             st, data = agency_panel.panel_api_request("POST", "quote", body=datos)
             return self._json(data, st)
@@ -768,7 +798,9 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 def main() -> int:
+    global _servidor_http
     servidor = ThreadingHTTPServer(("127.0.0.1", PUERTO), _Handler)
+    _servidor_http = servidor
 
     def vigilar() -> None:
         # Red de seguridad por si la app se cerró sin apagarlo: sin pedidos ni
@@ -778,7 +810,10 @@ def main() -> int:
         servidor.shutdown()
 
     threading.Thread(target=vigilar, daemon=True).start()
-    servidor.serve_forever()
+    try:
+        servidor.serve_forever()
+    finally:
+        _servidor_http = None
     return 0
 
 

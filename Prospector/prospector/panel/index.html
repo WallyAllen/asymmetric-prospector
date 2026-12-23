@@ -233,6 +233,27 @@
     font-variant-numeric: tabular-nums;
     color: #ffffff;
   }
+  .tp-sidebar-update {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid rgb(244 240 231 / 0.14);
+    background: transparent;
+    color: #c7d4d6;
+    font-size: 0.76rem;
+    width: 100%;
+    text-align: left;
+  }
+  .tp-sidebar-update:hover { background: rgb(255 255 255 / 0.08); color: #ffffff; }
+  .tp-sidebar-update.has-update {
+    border-color: var(--tp-copper-soft);
+    background: rgb(145 71 46 / 0.28);
+    color: #ffffff;
+    font-weight: 600;
+  }
 
   .tp-overlay { display: none; }
 
@@ -293,6 +314,49 @@
     background: var(--tp-warn-bg);
     border-color: #dec99e;
   }
+  .tp-update-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    border: 1px solid #ddb39c;
+    background: var(--tp-copper-bg);
+    color: var(--tp-copper);
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+  .tp-update-pill:hover { background: #edd8cd; }
+  .tp-update-banner {
+    margin-bottom: 18px;
+    padding: 14px 18px;
+    border-radius: 14px;
+    border: 1px solid #d9b69f;
+    background: var(--tp-surface);
+    box-shadow: 0 6px 20px rgb(35 52 58 / 0.07);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 18px;
+  }
+  .tp-update-banner-info { display: grid; gap: 4px; min-width: 0; flex: 1 1 280px; }
+  .tp-update-banner-info strong { color: var(--tp-slate); font-size: 0.94rem; }
+  .tp-update-commits {
+    margin: 4px 0 0;
+    padding-left: 16px;
+    display: grid;
+    gap: 2px;
+    font-size: 0.8rem;
+    color: var(--tp-ink);
+  }
+  .tp-update-commits code {
+    font-family: var(--tp-font-mono);
+    font-size: 0.74rem;
+    color: var(--tp-copper);
+    margin-right: 6px;
+  }
+  .tp-update-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .tp-avatar {
     width: 32px;
     height: 32px;
@@ -1359,6 +1423,10 @@
         <span id="badgeEquipoTexto">Sin conectar</span>
       </button>
       <div class="relojes" id="relojes"></div>
+      <button class="tp-sidebar-update" id="btnCheckUpdate" type="button" title="Buscar actualizaciones de Prospector">
+        <span id="sidebarUpdateLabel">Buscar actualización</span>
+        <span class="tp-mono" id="sidebarUpdateSha"></span>
+      </button>
     </div>
   </aside>
 
@@ -1374,12 +1442,26 @@
         <strong id="tp-breadcrumb" style="color: var(--tp-slate);">Inicio</strong>
       </div>
       <div class="tp-topbar-right">
+        <button type="button" id="topbarUpdateBtn" class="tp-update-pill" hidden>↑ Actualizar</button>
         <span class="tp-live-pill" id="topbarLivePill">Modo local</span>
         <div class="tp-avatar" id="topbarAvatar" title="Usuario">E</div>
       </div>
     </header>
 
     <main class="tp-main">
+      <div id="updateBanner" class="tp-update-banner" hidden>
+        <div class="tp-update-banner-info">
+          <strong id="updateBannerTitle">Hay una actualización disponible</strong>
+          <div id="updateBannerMeta" class="sub"></div>
+          <ul id="updateBannerCommits" class="tp-update-commits" hidden></ul>
+          <div id="updateBannerNote" class="sub" hidden></div>
+        </div>
+        <div class="tp-update-actions">
+          <button type="button" id="btnApplyUpdate" class="tp-btn-primary tp-btn-sm">Actualizar ahora</button>
+          <button type="button" id="btnOpenUpdateRepo" class="tp-btn-secondary tp-btn-sm" hidden>Ver en GitHub</button>
+          <button type="button" id="btnDismissUpdate" class="tp-btn-secondary tp-btn-sm">Más tarde</button>
+        </div>
+      </div>
       <!-- ═════════ 1. INICIO ═════════ -->
       <section class="vista" id="vista-inicio">
         <div class="tp-heading">
@@ -1817,6 +1899,10 @@
                 <span class="tp-q-step">Opcionales</span>
               </div>
               <div id="q-addons-grid" class="tp-q-addons"></div>
+              <label id="q-visual-assets-wrap" class="tp-check-row" style="margin-top:10px;" hidden>
+                <input id="q-visual-assets-verified" type="checkbox">
+                <span>Material visual 360°/renders alineados verificado</span>
+              </label>
             </div>
 
             <div class="tp-q-card">
@@ -3759,7 +3845,7 @@ const DEFAULT_QUOTE_CATALOG = {
         allowed_loading_modes: ["manual_initial", "self_managed_panel", "crm_sync"],
         included_loading_mode: "manual_initial",
         allowed_source_materials: ["client_ready", "spreadsheet_and_photos", "needs_cleanup"],
-        verified_integration_types: ["none", "tokko_api"],
+        verified_integration_types: ["none", "webhook_crm", "tokko_api"],
         revisions_included: 2,
         min_lead_time_days: 14,
         delivery_estimate_hours: { total_hours: 15, critical_skill_hours: 4, is_placeholder: true },
@@ -3775,6 +3861,7 @@ const DEFAULT_QUOTE_CATALOG = {
         { id: "listado-privado-propiedades", name: "Listado privado filtrable para compartir cartera", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_LISTADO_PRIVADO}}", is_placeholder: true, requires_verification: false, effort_hours: { total_hours: 4, critical_skill_hours: 1 } },
         { id: "migracion-cartera-inicial", name: "Migración y normalización de cartera desde planilla o portales", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_MIGRACION_CARTERA}}", is_placeholder: true, requires_verification: false, effort_hours: { total_hours: 5, critical_skill_hours: 1 } },
         { id: "integracion-tokko", name: "Integración verificada con Tokko Broker API", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_INTEGRACION_TOKKO}}", is_placeholder: true, requires_verification: true, verification_type: "integration", verification_note: "Requiere confirmar plan activo, API key y documentación de endpoints del cliente antes de cotizar.", effort_hours: { total_hours: 8, critical_skill_hours: 3 } },
+        { id: "webhook-leads-metricas", name: "Tracking Meta/GA4 y envío de consultas por Webhook (Zapier/Make/n8n)", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_WEBHOOK_LEADS_INMOBILIARIA}}", is_placeholder: true, requires_verification: false, effort_hours: { total_hours: 3, critical_skill_hours: 1 } },
       ],
       recurring_costs: {
         client_owned_infra: { description: "Dominio propio y cuenta de Cloudflare Pages a nombre del cliente (pago directo a proveedores)", agency_fee_placeholder: 0 },
@@ -3803,7 +3890,7 @@ const DEFAULT_QUOTE_CATALOG = {
         allowed_loading_modes: ["manual_initial", "self_managed_panel", "crm_sync"],
         included_loading_mode: "manual_initial",
         allowed_source_materials: ["client_ready", "spreadsheet_and_photos", "render_and_masterplan", "needs_cleanup"],
-        verified_integration_types: ["none", "tokko_api"],
+        verified_integration_types: ["none", "webhook_crm", "google_sheets", "tokko_api"],
         revisions_included: 2,
         min_lead_time_days: 18,
         delivery_estimate_hours: { total_hours: 30, critical_skill_hours: 10, is_placeholder: true },
@@ -3819,6 +3906,12 @@ const DEFAULT_QUOTE_CATALOG = {
         { id: "panel-estados-precios", name: "Panel liviano de estados (disponible/reservado/vendido), precios y financiación", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_PANEL_ESTADOS_PRECIOS}}", is_placeholder: true, requires_verification: false, effort_hours: { total_hours: 4, critical_skill_hours: 1 } },
         { id: "simulador-financiacion", name: "Simulador interactivo de anticipo, cuotas y permuta por unidad", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_SIMULADOR_FINANCIACION}}", is_placeholder: true, requires_verification: false, effort_hours: { total_hours: 4, critical_skill_hours: 1 } },
         { id: "integracion-crm-emprendimiento", name: "Integración verificada de consultas con CRM del emprendimiento", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_INTEGRACION_CRM_EMPRENDIMIENTO}}", is_placeholder: true, requires_verification: true, verification_type: "integration", verification_note: "Requiere confirmar acceso API y formato de webhook/campos del CRM antes de cotizar.", effort_hours: { total_hours: 8, critical_skill_hours: 3 } },
+        { id: "recorrido-360-integrado", name: "Integración de recorridos 360° sobre panoramas provistos", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_RECORRIDO_360}}", is_placeholder: true, requires_verification: true, verification_type: "visual_assets", verification_note: "Requiere verificar panoramas equirectangulares provistos y mapa de saltos antes de confirmar plazo.", effort_hours: { total_hours: 5, critical_skill_hours: 2 } },
+        { id: "ficha-pdf-qr-unidad", name: "Ficha técnica descargable en PDF + QR por unidad o lote", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_FICHA_PDF_QR}}", is_placeholder: true, requires_verification: false, effort_hours: { total_hours: 3, critical_skill_hours: 1 } },
+        { id: "links-brokers-metricas", name: "Links por broker, tracking GA4/Meta y envío de leads por Webhook", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_LINKS_BROKERS_METRICAS}}", is_placeholder: true, requires_verification: false, effort_hours: { total_hours: 4, critical_skill_hours: 2 } },
+        { id: "sync-google-sheets", name: "Sincronización automática de disponibilidad y precios desde Google Sheets", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_SYNC_GOOGLE_SHEETS}}", is_placeholder: true, requires_verification: true, verification_type: "integration", verification_note: "Requiere validar estructura fija de columnas (código/estado/precio) y permisos de lectura de la planilla.", effort_hours: { total_hours: 5, critical_skill_hours: 2 } },
+        { id: "comparador-terminaciones-climas", name: "Comparador de terminaciones (hasta 3 estilos) o modos día/atardecer/noche", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_TERMINACIONES_CLIMAS}}", is_placeholder: true, requires_verification: true, verification_type: "visual_assets", verification_note: "Requiere verificar sets de renders alineados provistos por el cliente.", effort_hours: { total_hours: 4, critical_skill_hours: 2 } },
+        { id: "multilenguaje-emprendimiento", name: "Versión multi-idioma adicional (ES / EN / PT) con textos provistos", price_placeholder: 0, price_usd_placeholder: 0, price_ref: "{{ADICIONAL_MULTILENGUAJE}}", is_placeholder: true, requires_verification: false, effort_hours: { total_hours: 4, critical_skill_hours: 1 } },
       ],
       recurring_costs: {
         client_owned_infra: { description: "Dominio propio y cuenta de Cloudflare Pages a nombre del cliente (pago directo a proveedores)", agency_fee_placeholder: 0 },
@@ -3876,6 +3969,8 @@ const QUOTE_QUICK_QTY = {
 
 const QUOTE_INTEGRATION_LABELS = {
   none: "Sin integración",
+  webhook_crm: "Webhook + GA4/Meta",
+  google_sheets: "Sync Google Sheets",
   tokko_api: "Tokko Broker API",
   ical_sync: "Sincronización iCal (Airbnb / Booking)",
 };
@@ -4016,6 +4111,7 @@ function qResolveImpliedAddons(offer, request, removeAddons = []) {
   if (offer.id === "web-inmobiliaria") {
     if (request.loadingMode === "self_managed_panel") addons.add("panel-autoadministrable");
     if (request.hasMigration === true) addons.add("migracion-cartera-inicial");
+    if (request.integrationType === "webhook_crm") addons.add("webhook-leads-metricas");
     if (request.integrationType === "tokko_api") addons.add("integracion-tokko");
   }
   if (offer.id === "web-emprendimiento") {
@@ -4023,6 +4119,8 @@ function qResolveImpliedAddons(offer, request, removeAddons = []) {
     if (request.loadingMode === "self_managed_panel" && !addons.has("panel-estados-precios")) {
       addons.add("panel-disponibilidad-unidades");
     }
+    if (request.integrationType === "webhook_crm") addons.add("links-brokers-metricas");
+    if (request.integrationType === "google_sheets") addons.add("sync-google-sheets");
     if (request.integrationType === "tokko_api") addons.add("integracion-crm-emprendimiento");
   }
   if (offer.id === "web-alojamiento") {
@@ -4039,6 +4137,7 @@ function qIsAddonVerified(addon, request) {
   if (Array.isArray(request.verifiedAddons) && request.verifiedAddons.includes(addon.id)) return true;
   if (addon.verification_type === "integration") return request.integrationVerified === true;
   if (addon.verification_type === "interactive_map") return request.interactiveMapVerified === true;
+  if (addon.verification_type === "visual_assets") return request.visualAssetsVerified === true;
   return false;
 }
 
@@ -4081,6 +4180,7 @@ function qBuildHumanAlerts(escalations, request) {
 function qBuildPrePromiseChecklist(offer, request) {
   const items = [];
   const pushUnique = (item) => { if (!items.includes(item)) items.push(item); };
+  const activeAddons = qResolveImpliedAddons(offer, request);
 
   if (offer.id === "web-inmobiliaria") {
     pushUnique("Confirmar dominio propio y acceso al registrador (NIC.ar o internacional).");
@@ -4095,7 +4195,10 @@ function qBuildPrePromiseChecklist(offer, request) {
     if (request.integrationType === "tokko_api") {
       pushUnique("Pedir plan activo de Tokko, API key y validar endpoints disponibles.");
     }
-    if ((request.requestedAddons || []).includes("creador-redes-qr")) {
+    if (request.integrationType === "webhook_crm" || activeAddons.includes("webhook-leads-metricas")) {
+      pushUnique("Pedir URL de Webhook (Zapier/Make/n8n) e IDs de Meta Pixel / GA4 para validar envío de leads.");
+    }
+    if (activeAddons.includes("creador-redes-qr")) {
       pushUnique("Pedir logo en buena resolución y confirmar formato de placas (feed 4:5 / historias 9:16).");
     }
   } else if (offer.id === "web-emprendimiento") {
@@ -4113,13 +4216,28 @@ function qBuildPrePromiseChecklist(offer, request) {
     pushUnique("Confirmar planilla de disponibilidad actual y si se publican precios o van por consulta.");
     if (
       request.loadingMode === "self_managed_panel" ||
-      (request.requestedAddons || []).includes("panel-estados-precios") ||
-      (request.requestedAddons || []).includes("panel-disponibilidad-unidades")
+      activeAddons.includes("panel-estados-precios") ||
+      activeAddons.includes("panel-disponibilidad-unidades")
     ) {
       pushUnique("Confirmar quién actualiza estados (disponible/reservado/vendido) y precios en el panel.");
     }
-    if ((request.requestedAddons || []).includes("simulador-financiacion")) {
+    if (activeAddons.includes("simulador-financiacion")) {
       pushUnique("Pedir porcentajes de anticipo, cantidad de cuotas, moneda y si aceptan permuta.");
+    }
+    if (activeAddons.includes("recorrido-360-integrado")) {
+      pushUnique("Verificar panoramas equirectangulares 360° provistos y mapa de saltos entre ambientes antes de confirmar plazo.");
+    }
+    if (activeAddons.includes("comparador-terminaciones-climas")) {
+      pushUnique("Confirmar que los sets de renders (terminaciones o día/atardecer/noche) tienen el mismo encuadre y resolución.");
+    }
+    if (request.integrationType === "google_sheets" || activeAddons.includes("sync-google-sheets")) {
+      pushUnique("Validar Google Sheet con columnas fijas (código, estado, precio) y permiso de lectura/publicación antes de conectar.");
+    }
+    if (request.integrationType === "webhook_crm" || activeAddons.includes("links-brokers-metricas")) {
+      pushUnique("Pedir listado de códigos ?broker= a trackear, endpoint Webhook (Zapier/Make/n8n) y Pixel/GA4.");
+    }
+    if (activeAddons.includes("multilenguaje-emprendimiento")) {
+      pushUnique("Confirmar qué idiomas adicionales (ES/EN/PT) se activan y quién entrega la traducción validada de los textos.");
     }
     if (request.projectCount && request.projectCount > 1) {
       pushUnique("Definir orden de prioridad de los desarrollos, dominios separados o subpáginas y pago por hitos.");
@@ -4127,7 +4245,7 @@ function qBuildPrePromiseChecklist(offer, request) {
   } else if (offer.id === "web-alojamiento") {
     pushUnique("Confirmar modalidades (cabañas/habitaciones/depto), horarios de check-in/out y fotos reales.");
     pushUnique("Aclarar que las tarifas iniciales no se inventan y la consulta llega identificada a WhatsApp.");
-    if (request.integrationType === "ical_sync" || (request.requestedAddons || []).includes("sync-ical-ota")) {
+    if (request.integrationType === "ical_sync" || activeAddons.includes("sync-ical-ota")) {
       pushUnique("Pedir enlaces iCal de Airbnb/Booking y aclarar que la sincronización tiene latencia externa.");
     }
   }
@@ -4351,7 +4469,7 @@ function evaluateCoreLocal(request, catalog, removeAddons = []) {
   if (request.integrationType !== undefined && request.integrationType !== "" && request.integrationType !== "none") {
     if (!offer.limits.verified_integration_types.includes(request.integrationType)) {
       escalations.push({ code: "OUT_OF_CATALOG_SCOPE", field: "integrationType", message: `Integración '${request.integrationType}' fuera de catálogo aprobado.` });
-    } else if (request.integrationVerified !== true) {
+    } else if (request.integrationType !== "webhook_crm" && request.integrationVerified !== true) {
       escalations.push({
         code: "UNVERIFIED_INTEGRATION",
         field: "integrationVerified",
@@ -4595,11 +4713,18 @@ function qDescribeAddons(breakdown) {
     "listado-privado-propiedades": "listado privado filtrable para compartir cartera",
     "migracion-cartera-inicial": "migración y normalización de cartera inicial",
     "integracion-tokko": "integración verificada con Tokko Broker",
+    "webhook-leads-metricas": "tracking Meta/GA4 y envío de consultas por Webhook",
     "plano-interactivo": "plano interactivo con estado por lote o unidad",
     "panel-disponibilidad-unidades": "panel completo para administrar unidades, precios y disponibilidad",
     "panel-estados-precios": "panel liviano para actualizar estados (disponible/reservado/vendido), precios y financiación",
     "simulador-financiacion": "simulador de anticipo, cuotas y permuta por unidad",
     "integracion-crm-emprendimiento": "integración verificada de consultas con CRM",
+    "recorrido-360-integrado": "integración de recorridos 360° sobre panoramas provistos",
+    "ficha-pdf-qr-unidad": "ficha técnica descargable en PDF + QR por unidad o lote",
+    "links-brokers-metricas": "links por broker, tracking GA4/Meta y envío de leads por Webhook",
+    "sync-google-sheets": "sincronización automática de disponibilidad y precios desde Google Sheets",
+    "comparador-terminaciones-climas": "comparador de terminaciones o modos día/atardecer/noche",
+    "multilenguaje-emprendimiento": "versión multi-idioma adicional con textos provistos",
     "panel-alojamiento": "panel autoadministrable de unidades, fotos y tarifas",
     "sync-ical-ota": "sincronización de fechas ocupadas por iCal con Airbnb y Booking",
   };
@@ -4918,7 +5043,8 @@ function syncOfferSpecificControls(resetDefaults = false) {
     intSel.value = types.includes(prevInt) ? prevInt : "none";
   }
   if ($("q-int-verified-wrap")) {
-    $("q-int-verified-wrap").hidden = !($("q-integration") && $("q-integration").value !== "none");
+    const intVal = $("q-integration")?.value || "none";
+    $("q-int-verified-wrap").hidden = intVal === "none" || intVal === "webhook_crm";
   }
 
   // Migration vs Emprendimiento fields
@@ -4991,6 +5117,7 @@ function buildQuoteRequestFromForm() {
     integrationType,
     integrationVerified: Boolean($("q-int-verified")?.checked),
     interactiveMapVerified: offerId === "web-emprendimiento" ? Boolean($("q-map-verified")?.checked) : false,
+    visualAssetsVerified: offerId === "web-emprendimiento" ? Boolean($("q-visual-assets-verified")?.checked) : false,
     verifiedAddons: Array.from(quoteState.verifiedAddons),
     requestedAddons: Array.from(quoteState.selectedAddons),
     requestedDiscountPercent: Number($("q-discount")?.value || 0),
@@ -5086,10 +5213,12 @@ function renderAddonCards() {
           quoteState.verifiedAddons.add(addon.id);
           if (addon.verification_type === "integration" && $("q-int-verified")) $("q-int-verified").checked = true;
           if (addon.verification_type === "interactive_map" && $("q-map-verified")) $("q-map-verified").checked = true;
+          if (addon.verification_type === "visual_assets" && $("q-visual-assets-verified")) $("q-visual-assets-verified").checked = true;
         } else {
           quoteState.verifiedAddons.delete(addon.id);
           if (addon.verification_type === "integration" && $("q-int-verified")) $("q-int-verified").checked = false;
           if (addon.verification_type === "interactive_map" && $("q-map-verified")) $("q-map-verified").checked = false;
+          if (addon.verification_type === "visual_assets" && $("q-visual-assets-verified")) $("q-visual-assets-verified").checked = false;
         }
         recalcularCotizador();
       });
@@ -5320,7 +5449,16 @@ function recalcularCotizador(forceMessage = false) {
   quoteState.lastEvaluation = ev;
 
   if ($("q-int-verified-wrap")) {
-    $("q-int-verified-wrap").hidden = !($("q-integration") && $("q-integration").value !== "none");
+    const intVal = $("q-integration")?.value || "none";
+    $("q-int-verified-wrap").hidden = intVal === "none" || intVal === "webhook_crm";
+  }
+  if ($("q-visual-assets-wrap")) {
+    const offer = currentQuoteOffer();
+    const impliedIds = offer ? new Set(qResolveImpliedAddons(offer, req)) : new Set();
+    const hasVisual = offer
+      ? (offer.compatible_addons || []).some((a) => a.verification_type === "visual_assets" && impliedIds.has(a.id))
+      : false;
+    $("q-visual-assets-wrap").hidden = !hasVisual;
   }
   if ($("q-custom-notes-wrap")) {
     $("q-custom-notes-wrap").hidden = !Boolean($("q-custom")?.checked);
@@ -5442,6 +5580,7 @@ function reopenQuoteFromLog(log, parsedInput) {
   }
   if ($("q-masterplan-quality") && payload.masterplanQuality) $("q-masterplan-quality").value = payload.masterplanQuality;
   if ($("q-map-verified")) $("q-map-verified").checked = Boolean(payload.interactiveMapVerified);
+  if ($("q-visual-assets-verified")) $("q-visual-assets-verified").checked = Boolean(payload.visualAssetsVerified);
   if ($("q-project-count")) $("q-project-count").value = String(payload.projectCount || 1);
 
   if ($("q-discount")) $("q-discount").value = String(payload.requestedDiscountPercent ?? 0);
@@ -5617,7 +5756,7 @@ $("q-show-mep")?.addEventListener("change", (e) => {
 [
   "q-client-name", "q-project-name", "q-subtype", "q-delivery", "q-qty",
   "q-loading", "q-material", "q-integration", "q-int-verified", "q-migration",
-  "q-map-mode", "q-masterplan-quality", "q-map-verified", "q-project-count",
+  "q-map-mode", "q-masterplan-quality", "q-map-verified", "q-visual-assets-verified", "q-project-count",
   "q-discount", "q-deadline", "q-revisions", "q-asof", "q-maintenance",
   "q-custom", "q-custom-notes", "q-manual-adj", "q-manual-reason", "q-courtesy",
   "q-optb-enabled", "q-optb-label", "q-optb-loading", "q-optb-maintenance",
@@ -5909,9 +6048,207 @@ $("eqSincronizar").onclick = async () => {
   }
 };
 
+/* ───────── Actualizaciones ───────── */
+const updateState = { data: null, dismissed: false, applying: false };
+
+function pintarEstadoActualizacion(info, manual = false) {
+  if (!info) return;
+  updateState.data = info;
+
+  const shaEl = $("sidebarUpdateSha");
+  const lblEl = $("sidebarUpdateLabel");
+  const sideBtn = $("btnCheckUpdate");
+  const topBtn = $("topbarUpdateBtn");
+  const banner = $("updateBanner");
+
+  if (shaEl) shaEl.textContent = info.local_sha ? `v${info.local_sha}` : "";
+
+  const behind = Number(info.behind || 0);
+  if (sideBtn) sideBtn.classList.toggle("has-update", Boolean(info.has_update));
+  if (lblEl) {
+    lblEl.textContent = info.has_update
+      ? `↑ ${behind} actualización${behind === 1 ? "" : "es"}`
+      : "Buscar actualización";
+  }
+
+  if (topBtn) {
+    topBtn.hidden = !info.has_update;
+    topBtn.textContent = behind > 1 ? `↑ Actualizar (${behind})` : "↑ Actualizar";
+  }
+
+  if (banner) {
+    const showForManual = manual && (info.has_update || info.mode === "github_readonly" || Boolean(info.block_reason) || !info.ok);
+    const shouldShow = Boolean((info.has_update && !updateState.dismissed) || showForManual);
+    banner.hidden = !shouldShow;
+
+    if (shouldShow) {
+      const titleEl = $("updateBannerTitle");
+      const metaEl = $("updateBannerMeta");
+      const listEl = $("updateBannerCommits");
+      const noteEl = $("updateBannerNote");
+      const applyBtn = $("btnApplyUpdate");
+      const repoBtn = $("btnOpenUpdateRepo");
+
+      if (titleEl) {
+        if (!info.ok) titleEl.textContent = "No pude comprobar actualizaciones";
+        else if (info.has_update) titleEl.textContent = `Hay ${behind} actualización${behind === 1 ? "" : "es"} disponible${behind === 1 ? "" : "s"}`;
+        else if (info.mode === "github_readonly") titleEl.textContent = "Actualización manual desde GitHub";
+        else titleEl.textContent = "Estado de actualizaciones";
+      }
+      if (metaEl) {
+        if (info.local_sha && info.remote_sha) {
+          metaEl.textContent = `${info.branch || "master"}: ${info.local_sha} → ${info.remote_sha}`;
+        } else if (info.remote_sha) {
+          metaEl.textContent = `Última versión en GitHub: ${info.remote_sha}`;
+        } else {
+          metaEl.textContent = "";
+        }
+      }
+      if (listEl) {
+        const commits = Array.isArray(info.commits) ? info.commits.slice(0, 3) : [];
+        listEl.innerHTML = "";
+        listEl.hidden = commits.length === 0;
+        for (const c of commits) {
+          const li = document.createElement("li");
+          const code = document.createElement("code");
+          code.textContent = c.sha || "";
+          const span = document.createElement("span");
+          span.textContent = c.message || "";
+          li.append(code, span);
+          listEl.appendChild(li);
+        }
+      }
+      if (noteEl) {
+        const note = info.block_reason || (!info.ok ? info.error : "");
+        noteEl.textContent = note || "";
+        noteEl.hidden = !note;
+      }
+      if (applyBtn) {
+        applyBtn.hidden = !info.can_update;
+        applyBtn.disabled = updateState.applying;
+        if (!updateState.applying) applyBtn.textContent = "Actualizar ahora";
+      }
+      if (repoBtn) {
+        repoBtn.hidden = !info.repo_url || Boolean(info.can_update);
+      }
+    }
+  }
+
+  if (manual && info.ok && !info.has_update && info.mode === "git" && !info.block_reason) {
+    avisar("Prospector ya está en la última versión");
+  } else if (manual && !info.ok) {
+    avisar(info.error || "Sin conexión para buscar actualizaciones");
+  }
+}
+
+async function verificarActualizacion(forzar = false) {
+  if (updateState.applying) return;
+  if (forzar) updateState.dismissed = false;
+  const sideBtn = $("btnCheckUpdate");
+  const lblEl = $("sidebarUpdateLabel");
+  if (forzar && sideBtn) sideBtn.disabled = true;
+  if (forzar && lblEl) lblEl.textContent = "Buscando…";
+  try {
+    const res = await apiStatus(forzar ? "/api/actualizacion?forzar=1" : "/api/actualizacion");
+    if (res.data) pintarEstadoActualizacion(res.data, forzar);
+  } finally {
+    if (sideBtn) sideBtn.disabled = false;
+  }
+}
+
+async function esperarYRecargar() {
+  await new Promise((r) => setTimeout(r, 500));
+  for (let i = 0; i < 45; i++) {
+    const probe = await apiStatus("/api/inicio");
+    if (probe.ok) {
+      location.reload();
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  location.reload();
+}
+
+async function aplicarActualizacion() {
+  if (updateState.applying) return;
+  const btn = $("btnApplyUpdate");
+  const noteEl = $("updateBannerNote");
+  updateState.applying = true;
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Actualizando…";
+  }
+  const res = await apiStatus("/api/actualizacion/aplicar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+  if (!res.ok || !res.data?.ok) {
+    updateState.applying = false;
+    const msg = res.data?.error || "No se pudo aplicar la actualización";
+    if (noteEl) {
+      noteEl.textContent = msg;
+      noteEl.hidden = false;
+    }
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Reintentar";
+    }
+    avisar(msg);
+    return;
+  }
+
+  if (!res.data.updated) {
+    updateState.applying = false;
+    if (btn) btn.disabled = false;
+    avisar("Prospector ya estaba actualizado");
+    verificarActualizacion(true);
+    return;
+  }
+
+  if (res.data.needs_restart) {
+    if (btn) btn.textContent = "Reiniciando servidor…";
+    if (noteEl) {
+      noteEl.textContent = `Actualizado (${res.data.before_sha} → ${res.data.after_sha}). Reiniciando servidor local…`;
+      noteEl.hidden = false;
+    }
+    avisar("Actualización instalada. Reiniciando…");
+    esperarYRecargar();
+    return;
+  }
+
+  if (noteEl) {
+    noteEl.textContent = `Actualizado (${res.data.before_sha} → ${res.data.after_sha}). Recargando…`;
+    noteEl.hidden = false;
+  }
+  avisar("Actualización aplicada. Recargando…");
+  setTimeout(() => location.reload(), 600);
+}
+
+$("btnCheckUpdate")?.addEventListener("click", () => verificarActualizacion(true));
+$("topbarUpdateBtn")?.addEventListener("click", () => {
+  updateState.dismissed = false;
+  if (updateState.data) {
+    pintarEstadoActualizacion(updateState.data, true);
+  } else {
+    verificarActualizacion(true);
+  }
+  $("updateBanner")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+});
+$("btnApplyUpdate")?.addEventListener("click", aplicarActualizacion);
+$("btnOpenUpdateRepo")?.addEventListener("click", () => {
+  if (updateState.data?.repo_url) abrir(updateState.data.repo_url);
+});
+$("btnDismissUpdate")?.addEventListener("click", () => {
+  updateState.dismissed = true;
+  if ($("updateBanner")) $("updateBanner").hidden = true;
+});
+
 /* ───────── Arranque ───────── */
 iconos();
 refrescar();
+setTimeout(() => verificarActualizacion(false), 2000);
+setInterval(() => verificarActualizacion(false), 30 * 60_000);
 setInterval(async () => {
   const antes = estado.trabajo?.activo;
   if (antes) {

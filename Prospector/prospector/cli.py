@@ -74,6 +74,7 @@ def _parser() -> argparse.ArgumentParser:
     s = sub.add_parser("send", help="enviar la cola (simula por defecto)")
     s.add_argument("--enviar-de-verdad", action="store_true", help="enviar realmente los correos")
     s.add_argument("--limite", type=int, help="máximo de correos en esta tanda")
+    s.add_argument("--lista", help="archivo JSON con los IDs de los leads a enviar")
 
     r = sub.add_parser("run", help="pipeline completo de una tirada")
     r.add_argument("query", nargs="+")
@@ -227,8 +228,16 @@ def main(argv: list[str] | None = None) -> int:
         elif args.comando == "compose":
             pipeline.redactar_correos(cfg, forzar=args.forzar, nicho=args.nicho, zona=args.zona)
         elif args.comando == "send":
+            lista_ids = None
+            if args.lista:
+                import json
+                from pathlib import Path
+                datos_lista = json.loads(Path(args.lista).read_text(encoding="utf-8-sig"))
+                if not isinstance(datos_lista, list) or not all(isinstance(x, str) and x.strip() for x in datos_lista):
+                    raise SystemExit("--lista requiere un array JSON de IDs de leads")
+                lista_ids = set(datos_lista)
             pipeline.enviar_correos(cfg, simular=not args.enviar_de_verdad, limite=args.limite,
-                                    nicho=args.nicho, zona=args.zona)
+                                    nicho=args.nicho, zona=args.zona, lista_ids=lista_ids)
         elif args.comando == "run":
             pipeline.ejecutar_todo(" ".join(args.query), cfg, fuente=args.fuente,
                                    simular=not args.enviar_de_verdad, limite_envio=args.limite)

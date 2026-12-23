@@ -185,10 +185,15 @@ def redactar_correos(cfg: Settings = settings, forzar: bool = False,
 # ─────────────────────────────── Etapa 4 ───────────────────────────────
 
 def enviar_correos(cfg: Settings = settings, simular: bool = True, limite: int | None = None,
-                   nicho: str | None = None, zona: str | None = None) -> list[Lead]:
+                   nicho: str | None = None, zona: str | None = None,
+                   lista_ids: set[str] | None = None) -> list[Lead]:
     ensure_dirs()
     leads = load_leads(COMPOSED_FILE)
-    objetivo = [l for l in leads if coincide_nicho(l.nicho, nicho) and coincide_zona(l, zona)]
+    objetivo = [
+        l for l in leads
+        if coincide_nicho(l.nicho, nicho) and coincide_zona(l, zona)
+        and (lista_ids is None or l.id in lista_ids)
+    ]
     enviar(objetivo, cfg, simular=simular, limite=limite)
     save_leads(COMPOSED_FILE, leads)
     return leads

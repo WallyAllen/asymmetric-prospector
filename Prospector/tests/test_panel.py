@@ -647,3 +647,52 @@ def test_cotizador_remoto_query_params_y_catalogo_local(monkeypatch):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_actualizacion_endpoints_get_y_post():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), panel._Handler)
+    port = server.server_address[1]
+    t = threading.Thread(target=server.serve_forever, daemon=True)
+    t.start()
+    base = f"http://127.0.0.1:{port}"
+
+    try:
+        with mock.patch.object(
+            panel.updater,
+            "check_updates",
+            return_value={
+                "ok": True,
+                "mode": "git",
+                "local_sha": "aaa1111",
+                "remote_sha": "bbb2222",
+                "behind": 1,
+                "has_update": True,
+                "can_update": True,
+            },
+        ) as m_check, mock.patch.object(
+            panel.updater,
+            "apply_update",
+            return_value=(200, {
+                "ok": True,
+                "updated": True,
+                "before_sha": "aaa1111",
+                "after_sha": "bbb2222",
+                "changed_files": ["Prospector/prospector/panel/index.html"],
+                "needs_restart": False,
+                "deps_installed": False,
+            }),
+        ) as m_apply:
+            st_get, d_get = _http_json(base, "/api/actualizacion?forzar=1")
+            assert st_get == 200
+            assert d_get["has_update"] is True
+            assert d_get["behind"] == 1
+            m_check.assert_called_once_with(force=True)
+
+            st_post, d_post = _http_json(base, "/api/actualizacion/aplicar", {})
+            assert st_post == 200
+            assert d_post["updated"] is True
+            assert d_post["needs_restart"] is False
+            m_apply.assert_called_once()
+    finally:
+        server.shutdown()
+        server.server_close()
